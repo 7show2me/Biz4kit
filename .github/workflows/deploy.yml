@@ -85,16 +85,12 @@ jobs:
           task-definition: api-task.json
           container-name: api
           image: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ env.IMAGE_TAG }}
-          # Sentry groups errors by the build that raised them (D104).
-          environment-variables: SENTRY_RELEASE=${{ env.IMAGE_TAG }}
       - uses: aws-actions/amazon-ecs-render-task-definition@v1
         id: worker-task
         with:
           task-definition: worker-task.json
           container-name: worker
           image: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ env.IMAGE_TAG }}
-          # Sentry groups errors by the build that raised them (D104).
-          environment-variables: SENTRY_RELEASE=${{ env.IMAGE_TAG }}
       - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
           task-definition: ${{ steps.api-task.outputs.task-definition }}
@@ -113,7 +109,7 @@ jobs:
             "${{ vars.API_URL }}/health"
 
   # After every dev deploy: the live stack must still work end to end (web,
-  # API, CORS, Neon through the app role, queue and worker, Sentry). A failure
+  # API, CORS, Neon through the app role, queue and worker). A failure
   # fails the run. Production has no smoke routes (SMOKE_SECRET is dev only).
   smoke:
     name: Smoke test (dev)

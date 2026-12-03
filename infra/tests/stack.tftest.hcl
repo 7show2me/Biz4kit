@@ -56,7 +56,6 @@ variables {
   environment = "dev"
   image_tag   = "test"
   web_origin  = "https://dev.example.test"
-  sentry_dsn  = "https://key@o1.ingest.sentry.io/1"
 }
 
 run "api_runs_on_fargate_without_a_load_balancer" {
@@ -232,28 +231,16 @@ run "rejects_a_retention_cloudwatch_does_not_support" {
   expect_failures = [var.log_retention_days]
 }
 
-run "api_and_worker_report_errors_to_sentry" {
+run "api_and_worker_know_their_environment" {
   command = apply
 
   assert {
     condition = alltrue([
       for td in [aws_ecs_task_definition.api, aws_ecs_task_definition.worker] :
-      lookup({ for e in jsondecode(td.container_definitions)[0].environment : e.name => e.value }, "SENTRY_DSN", "") == "https://key@o1.ingest.sentry.io/1" &&
-      lookup({ for e in jsondecode(td.container_definitions)[0].environment : e.name => e.value }, "SENTRY_ENVIRONMENT", "") == "dev" &&
-      lookup({ for e in jsondecode(td.container_definitions)[0].environment : e.name => e.value }, "SENTRY_RELEASE", "") == "test"
+      lookup({ for e in jsondecode(td.container_definitions)[0].environment : e.name => e.value }, "APP_ENVIRONMENT", "") == "dev"
     ])
-    error_message = "API and worker send errors to Sentry tagged with environment and image tag (D104)."
+    error_message = "API and worker get APP_ENVIRONMENT, which keeps the smoke routes off in production."
   }
-}
-
-run "rejects_a_sentry_dsn_that_is_not_https" {
-  command = plan
-
-  variables {
-    sentry_dsn = "not-a-dsn"
-  }
-
-  expect_failures = [var.sentry_dsn]
 }
 
 run "dev_keeps_the_queue_names_local_uses" {

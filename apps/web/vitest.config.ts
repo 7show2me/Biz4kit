@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Unit tests only: no TanStack Start, Nitro or Sentry plugins.
+// Unit tests only: no TanStack Start or Nitro plugins.
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,

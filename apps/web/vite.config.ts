@@ -1,4 +1,3 @@
-import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { varlockVitePlugin } from "@varlock/vite-integration";
@@ -19,13 +18,6 @@ export default defineConfig(({ command }) => ({
     tanstackStart(),
     nitro(),
     viteReact(),
-    // Uploads source maps when SENTRY_AUTH_TOKEN is set (deploy workflow);
-    // without it the build runs as before. Must stay last.
-    sentryTanstackStart({
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-    }),
   ],
   // Builds bundle every dependency: deployments run the standalone artifact.
   // Dev keeps them external, or Vite inlines CommonJS React and fails (D112).

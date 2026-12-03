@@ -24,7 +24,7 @@ export interface SmokeProbes {
 }
 
 export interface SmokeConfig {
-  // dev or production (SENTRY_ENVIRONMENT).
+  // dev or production (APP_ENVIRONMENT).
   environment: string | undefined;
   probes: SmokeProbes;
   secret: string | undefined;

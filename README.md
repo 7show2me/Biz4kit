@@ -21,7 +21,7 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 
 ## Run locally
 
-Local development runs the code on your machine against the shared cloud dev services (D112): Neon `dev` (Postgres, Singapore, D111), Upstash Redis (Mumbai) and Sentry. There is no local database or Redis.
+Local development runs the code on your machine against the shared cloud dev services (D112): Neon `dev` (Postgres, Singapore, D111), and Upstash Redis (Mumbai). There is no local database or Redis.
 
 You need: Node 24, pnpm, and the Vercel and Neon CLIs logged in (`vercel login`, `neonctl auth`). The repo is already linked to the Vercel project `biz4kit`.
 

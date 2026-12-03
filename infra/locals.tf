@@ -31,9 +31,8 @@ locals {
     { name = "NODE_ENV", value = "production" },
     { name = "CORS_ORIGIN", value = var.web_origin },
     { name = "BETTER_AUTH_URL", value = aws_apigatewayv2_api.api.api_endpoint },
-    { name = "SENTRY_DSN", value = var.sentry_dsn },
-    { name = "SENTRY_ENVIRONMENT", value = var.environment },
-    { name = "SENTRY_RELEASE", value = var.image_tag },
+    # Keeps the smoke routes off in production.
+    { name = "APP_ENVIRONMENT", value = var.environment },
     # Production shares dev's Redis (D121); dev keeps local's names (D112).
     { name = "QUEUE_PREFIX", value = var.environment == "production" ? "biz4kit-production" : "bull" },
   ]

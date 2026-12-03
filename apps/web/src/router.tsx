@@ -1,10 +1,7 @@
-import { sentryOptions } from "@Biz4kit/monitoring";
-import * as Sentry from "@sentry/tanstackstart-react";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import Loader from "./components/loader";
-import { ENV } from "./env";
 import { routeTree } from "./routeTree.gen";
 import { createQueryClient, orpc } from "./utils/orpc";
 
@@ -19,17 +16,6 @@ export const getRouter = () => {
     defaultPendingComponent: () => <Loader />,
     defaultNotFoundComponent: () => <div>Not Found</div>,
   });
-
-  // Browser errors (D104); the server side starts in instrument.server.ts.
-  if (!(router.isServer || Sentry.isInitialized())) {
-    Sentry.init(
-      sentryOptions({
-        dsn: ENV.VITE_SENTRY_DSN,
-        environment: ENV.VITE_SENTRY_ENVIRONMENT,
-        release: ENV.VITE_SENTRY_RELEASE,
-      })
-    );
-  }
 
   setupRouterSsrQueryIntegration({
     router,

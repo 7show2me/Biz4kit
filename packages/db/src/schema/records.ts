@@ -8,6 +8,7 @@ import {
   jsonb,
   numeric,
   pgEnum,
+  pgPolicy,
   pgTable,
   text,
   time,
@@ -19,6 +20,7 @@ import type { PgTableExtraConfigValue } from "drizzle-orm/pg-core";
 
 import { catalogPackage, coverKind } from "./catalog";
 import {
+  appRole,
   member,
   sameWorkspace,
   tenantColumns,
@@ -187,6 +189,13 @@ export const invoice = pgTable.withRLS(
   (t): PgTableExtraConfigValue[] => [
     tenantKey(t),
     tenantPolicy(),
+    // The public pay page (/i/<token>) finds its one invoice by token before the
+    // workspace is known: only the row whose token is set in this transaction.
+    pgPolicy("pay_link", {
+      for: "select",
+      to: appRole,
+      using: sql`token = nullif(current_setting('app.invoice_token', true), '')`,
+    }),
     sameWorkspace("invoice_lead_fk", t, t.leadId, lead),
     sameWorkspace("invoice_customer_fk", t, t.customerId, customer),
     sameWorkspace("invoice_booking_fk", t, t.bookingId, booking),
@@ -323,6 +332,13 @@ export const payment = pgTable.withRLS(
   },
   (t) => [
     tenantPolicy(),
+    // The approve-from-email page (/a/<token>, D57) finds its one payment by the
+    // token's hash before the workspace is known.
+    pgPolicy("approve_link", {
+      for: "select",
+      to: appRole,
+      using: sql`approve_token_hash = nullif(current_setting('app.approve_token_hash', true), '')`,
+    }),
     sameWorkspace("payment_invoice_fk", t, t.invoiceId, invoice),
     sameWorkspace("payment_uploaded_by_fk", t, t.uploadedById, member),
     sameWorkspace("payment_decided_by_fk", t, t.decidedById, member),

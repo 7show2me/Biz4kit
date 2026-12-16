@@ -37,6 +37,10 @@
     "test": {
       "dependsOn": ["^build"],
       "outputs": []
+    },
+    "@Biz4kit/api#test": {
+      "dependsOn": ["^build", "@Biz4kit/db#test"],
+      "outputs": []
     }
   },
   "globalEnv": [

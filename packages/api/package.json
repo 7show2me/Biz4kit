@@ -7,7 +7,9 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "check-types": "tsc -b"
+    "check-types": "tsc -b",
+    "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
     "@Biz4kit/auth": "workspace:*",
@@ -16,10 +18,13 @@
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/zod": "catalog:",
+    "drizzle-orm": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@Biz4kit/config": "workspace:*",
-    "typescript": "^6.0.3"
+    "@types/node": "catalog:",
+    "typescript": "^6.0.3",
+    "vitest": "catalog:"
   }
 }

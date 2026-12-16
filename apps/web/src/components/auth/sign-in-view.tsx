@@ -1,13 +1,17 @@
 import { Button, buttonVariants } from "@Biz4kit/ui/components/button";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 // Sign in (screen "login", D94): Biz4Kit brand in full, Google is the only sign-in,
 // invite code as the fallback. Wording is the locked prototype's.
+// devLogin: the dev-only email + password form; the login route passes it outside production.
 export function SignInView({
   onGoogle,
   pending = false,
   googleEnabled = true,
+  devLogin,
 }: {
+  devLogin?: ReactNode;
   googleEnabled?: boolean;
   onGoogle: () => void;
   pending?: boolean;
@@ -51,6 +55,7 @@ export function SignInView({
           Start a new business
         </Link>
       </div>
+      {devLogin}
       <p className="text-caption text-muted-foreground mt-10 max-w-80">
         By continuing you agree to the Biz4Kit terms and privacy notice.{" "}
         <span className="italic">[Draft, lawyer to finalise]</span>

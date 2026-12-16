@@ -83,3 +83,46 @@ export async function takeNumber(
   }
   return Number(taken);
 }
+
+type LinkKind = "invoice" | "payment";
+const LINK = {
+  invoice: {
+    setting: "app.invoice_token",
+    find: sql`select workspace_id from invoice where token = `,
+  },
+  payment: {
+    setting: "app.approve_token_hash",
+    find: sql`select workspace_id from payment where approve_token_hash = `,
+  },
+} as const;
+
+/**
+ * Public links (pay page /i/<token>, approve link /a/<token>): finds the one
+ * row the token points at through a narrow RLS policy (migration token_links),
+ * then runs `fn` inside that row's workspace. Unknown token → null.
+ */
+export function withLink<T>(
+  db: Database,
+  kind: LinkKind,
+  token: string,
+  fn: (tx: Transaction, workspaceId: string) => Promise<T>
+): Promise<T | null> {
+  if (!token) {
+    return Promise.resolve(null);
+  }
+  const { setting, find } = LINK[kind];
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config(${setting}, ${token}, true)`);
+    const { rows } = await tx.execute<{ workspace_id: string }>(
+      sql`${find}${token} limit 1`
+    );
+    const workspaceId = rows[0]?.workspace_id;
+    if (!workspaceId) {
+      return null;
+    }
+    await tx.execute(
+      sql`select set_config('app.workspace_id', ${workspaceId}, true)`
+    );
+    return fn(tx, workspaceId);
+  });
+}

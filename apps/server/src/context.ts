@@ -1,11 +1,18 @@
+import path from "node:path";
+
 import type { Context as ApiContext } from "@Biz4kit/api/context";
+import { localFileStore } from "@Biz4kit/api/files";
 import type { Context as HonoContext } from "hono";
 
+import { ENV } from "./env.server";
 import { db, auth } from "./services";
 
 export interface CreateContextOptions {
   context: HonoContext;
 }
+
+// Payment proofs on local disk until S3 (D31); apps/server/.data is git-ignored.
+const files = localFileStore(path.resolve(import.meta.dirname, "../.data"));
 
 export async function createContext({
   context,
@@ -16,6 +23,8 @@ export async function createContext({
   return {
     db,
     session,
+    files,
+    webUrl: ENV.CORS_ORIGIN,
   };
 }
 

@@ -1,0 +1,2 @@
+CREATE POLICY "pay_link" ON "invoice" AS PERMISSIVE FOR SELECT TO "biz4kit_app" USING (token = nullif(current_setting('app.invoice_token', true), ''));--> statement-breakpoint
+CREATE POLICY "approve_link" ON "payment" AS PERMISSIVE FOR SELECT TO "biz4kit_app" USING (approve_token_hash = nullif(current_setting('app.approve_token_hash', true), ''));

@@ -1,8 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { StubScreen } from "@/components/stub-screen";
+import { PayPage } from "@/components/pay/pay-page";
+import { payClient } from "@/lib/pay-api";
 
 export const Route = createFileRoute("/i/$token")({
-  component: () => <StubScreen id="p-pay" />,
+  component: PayRoute,
   staticData: { screen: "p-pay" },
 });
+
+function PayRoute() {
+  const { token } = Route.useParams();
+  return <PayPage api={payClient} token={token} />;
+}

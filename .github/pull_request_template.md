@@ -11,6 +11,7 @@ BIZ-
 ## Acceptance checklist
 
 <!-- Copy the acceptance items from the Linear issue, one "- [ ]" line each. A bot comment lists the unticked ones. -->
+<!-- D127: the D48 checks (axe, contrast, Lighthouse, phone review) run on release candidates only. On a normal PR write "- [x] D48 phone checks: deferred to the release candidate (D127)". -->
 
 ## Screenshots or short recording
 

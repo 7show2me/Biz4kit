@@ -206,7 +206,7 @@ Build day 1 was Monday 2026-10-19 (D25). Build runs a day ahead of verification:
 | --- | --- | --- | --- |
 | 1 | 1.1, 1.2, 1.3 (1.3 runs days 1–2, D50) | Workflow dry run: one tiny PR through the whole flow | Google consent screen, Resend DNS on biz4kit.com (D46, D47). Meta, payment gateways and SMS DLT wait until after Phase 2 with the company (D43, D49); the CA and lawyer are engaged at the end of Phase 2 (D23) |
 | 2 | 1.4, 1.5, 1.6, 1.7 | 1.1, 1.2 | Founding-20 outreach begins |
-| 3 | 2.1, 2.2, 2.3 | 1.3 (D50), 1.4, 1.5, 1.6, 1.7 | Agent pre-check (axe, contrast, Lighthouse, phone-size screenshots), then the human reviews the shell on a phone (D48) |
+| 3 | 2.1, 2.2, 2.3 | 1.3 (D50), 1.4, 1.5, 1.6, 1.7 | Agent pre-check (axe, contrast, Lighthouse, phone-size screenshots), then the human reviews the shell on a phone (D48). Per D127 these run on the release candidate (`dev → main`), not on every pull request |
 | 4 | 2.4, 2.5 | 2.1, 2.2, 2.3 | Template wording check against the approved ready messages (D95) |
 | 5 | 2.6, 2.7, 2.8 | 2.4, 2.5 | Sample invoices checked by the human against the CA field checklist in `Legal & compliance.md`; CA sign-off follows when the CA is engaged (D92) |
 | 6 | 2.9, 3.1, 3.2 | 2.6, 2.7, 2.8 | Restore drill scheduled |

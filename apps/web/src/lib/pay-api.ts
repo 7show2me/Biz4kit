@@ -1,99 +1,28 @@
+import type { AppRouterClient } from "@Biz4kit/api/routers/index";
+
 import { client } from "@/utils/orpc";
 
-// Public pay.* and approve.* procedures from the sale loop contract. Agent API builds the
-// server side in parallel, so these types mirror the contract by hand for now.
-// oxlint-disable-next-line eslint/no-warning-comments -- merge marker asked for by the sale loop brief
-// TODO(merge): use AppRouterClient types directly
+// Public pay.* and approve.* procedures, typed from the API router.
 
-export interface Line {
-  amountPaise: number;
-  gstRate: number | null;
-  hsn: string | null;
-  name: string;
-  qty: number;
-  ratePaise: number;
-}
+type Api = AppRouterClient;
+type Out<F extends (...args: never[]) => Promise<unknown>> = Awaited<
+  ReturnType<F>
+>;
+type In<F extends (...args: never[]) => unknown> = Parameters<F>[0];
 
-export interface Totals {
-  cgstPaise: number;
-  igstPaise: number;
-  sgstPaise: number;
-  subtotalPaise: number;
-  totalPaise: number;
-}
+export type PublicInvoice = Out<Api["pay"]["get"]>;
+export type Line = PublicInvoice["lines"][number];
+export type Totals = PublicInvoice["totals"];
+export type BusinessBrand = NonNullable<PublicInvoice["business"]["brand"]>;
+export type SubmitProofInput = In<Api["pay"]["submitProof"]>;
+export type PayMethod = SubmitProofInput["method"];
+export type ProofFile = NonNullable<SubmitProofInput["file"]>;
+export type ApproveInfo = Out<Api["approve"]["get"]>;
+export type DecideResult = Out<Api["approve"]["decide"]>;
+export type PayApi = Api["pay"];
+export type ApproveApi = Api["approve"];
 
-export interface BusinessBrand {
-  accent?: string | null;
-  logo?: string | null;
-  primary?: string | null;
-}
-
-export interface PublicInvoice {
-  business: {
-    bank: { account: string; ifsc: string; name: string } | null;
-    brand: BusinessBrand | null;
-    name: string;
-    upi: string | null;
-  };
-  customerName: string;
-  invNumber: string | null;
-  lines: Line[];
-  openPaise: number;
-  paidPaise: number;
-  payBy: string | null;
-  piNumber: string | null;
-  status: string;
-  totals: Totals;
-}
-
-export type PayMethod = "upi" | "bank" | "cash" | "card";
-
-export interface ProofFile {
-  dataBase64: string;
-  name: string;
-  type: string;
-}
-
-export interface SubmitProofInput {
-  amountPaise: number;
-  file?: ProofFile;
-  method: PayMethod;
-  reference?: string;
-  token: string;
-}
-
-export interface ApproveInfo {
-  amountPaise: number;
-  businessName: string;
-  customerName: string;
-  expired: boolean;
-  method: string;
-  piNumber: string | null;
-  reference: string | null;
-  used: boolean;
-}
-
-export interface DecideResult {
-  invNumber: string | null;
-  invoiceStatus: string;
-}
-
-export interface PayApi {
-  get: (input: { token: string }) => Promise<PublicInvoice>;
-  submitProof: (
-    input: SubmitProofInput
-  ) => Promise<{ paymentId: string; status: "pending" }>;
-}
-
-export interface ApproveApi {
-  decide: (input: {
-    decision: "approve" | "reject";
-    token: string;
-  }) => Promise<DecideResult>;
-  get: (input: { token: string }) => Promise<ApproveInfo>;
-}
-
-const contract = client as unknown as { approve: ApproveApi; pay: PayApi };
+const contract: Pick<AppRouterClient, "approve" | "pay"> = client;
 
 export const payClient: PayApi = {
   get: (input) => contract.pay.get(input),

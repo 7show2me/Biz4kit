@@ -24,7 +24,7 @@ const wrap = (ui: ReactNode) =>
 const invoice = (over: Partial<PublicInvoice> = {}): PublicInvoice => ({
   business: {
     bank: { account: "000111222333", ifsc: "TEST0000001", name: "Test Bank" },
-    brand: { accent: null, logo: null, primary: "#7c3aed" },
+    brand: { primary: "#7c3aed" },
     name: "Glow Salon",
     upi: "glow@testupi",
   },

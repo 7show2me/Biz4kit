@@ -32,7 +32,7 @@ const digits = (text: string) => text.replaceAll(/\D/gu, "");
 
 export const lineFromItem = (item: Item): DraftLine => ({
   gstRate: item.gstRate,
-  hsn: item.hsn,
+  hsn: item.hsn ?? "",
   itemId: item.id,
   key: item.id,
   name: item.name,

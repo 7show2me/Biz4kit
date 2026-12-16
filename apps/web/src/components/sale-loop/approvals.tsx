@@ -161,7 +161,9 @@ function PaymentCard({
             <DocNo value={payment.piNumber} />
           </Link>
         </FactRow>
-        <FactRow label="Method">{METHODS[payment.method] ?? "—"}</FactRow>
+        <FactRow label="Method">
+          {(payment.method && METHODS[payment.method]) ?? "—"}
+        </FactRow>
         <FactRow label="Reference">
           {payment.reference ? (
             <span className="font-mono">{payment.reference}</span>

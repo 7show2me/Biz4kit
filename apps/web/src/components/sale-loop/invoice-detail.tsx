@@ -223,7 +223,7 @@ function DetailView({ inv, slug }: { inv: Detail; slug: string }) {
                     </div>
                     <p className="text-caption text-muted-foreground mt-1">
                       {[
-                        METHODS[p.method] ?? "Payment",
+                        (p.method && METHODS[p.method]) ?? "Payment",
                         p.reference,
                         p.byCustomer ? "by the customer" : "recorded",
                         fmtDate(p.uploadedAt),

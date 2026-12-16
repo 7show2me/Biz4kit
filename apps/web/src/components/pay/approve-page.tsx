@@ -1,6 +1,8 @@
 import { Button } from "@Biz4kit/ui/components/button";
+import { Textarea } from "@Biz4kit/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { BadgeCheck, CircleCheck, CircleX, Clock } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { StatusPill } from "@/components/status-pill";
@@ -64,9 +66,12 @@ export function ApprovePage({
     queryKey: ["approve", token],
     retry: false,
   });
+  const [note, setNote] = useState("");
   const decide = useMutation({
     mutationFn: (decision: "approve" | "reject") =>
-      api.decide({ decision, token }),
+      api.decide(
+        decision === "reject" ? { decision, note, token } : { decision, token }
+      ),
   });
   const p = query.data;
 
@@ -149,9 +154,16 @@ export function ApprovePage({
           <BadgeCheck />
           Approve {inr(p.amountPaise)}
         </Button>
+        <Textarea
+          aria-label="Reason"
+          className="mt-3"
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Say why, so the uploader can fix it."
+          value={note}
+        />
         <Button
-          className="mt-3 w-full"
-          disabled={decide.isPending}
+          className="mt-2 w-full"
+          disabled={decide.isPending || !note.trim()}
           onClick={() => decide.mutate("reject")}
           variant="outline"
         >
@@ -187,7 +199,7 @@ export function ApprovePage({
         <Row k="Amount">
           <span className="font-mono">{inr(p.amountPaise)}</span>
         </Row>
-        <Row k="Method">{methodLabel(p.method)}</Row>
+        <Row k="Method">{p.method ? methodLabel(p.method) : "—"}</Row>
         <Row k="Reference">
           {p.reference ? <span className="font-mono">{p.reference}</span> : "—"}
         </Row>

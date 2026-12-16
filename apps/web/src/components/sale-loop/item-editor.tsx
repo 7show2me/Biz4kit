@@ -132,7 +132,9 @@ function ItemForm({
               value={draft.category}
             />
             <datalist id="cat-list">
-              {unique(items.map((i) => i.category)).map((c) => (
+              {unique(
+                items.flatMap((i) => (i.category ? [i.category] : []))
+              ).map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -146,11 +148,13 @@ function ItemForm({
               value={draft.unit}
             />
             <datalist id="unit-list">
-              {unique(items.map((i) => i.unit)).map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
+              {unique(items.flatMap((i) => (i.unit ? [i.unit] : []))).map(
+                (u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                )
+              )}
             </datalist>
             <Field
               id="it-price"

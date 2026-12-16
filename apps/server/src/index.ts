@@ -5,7 +5,6 @@ import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
-import * as Sentry from "@sentry/node";
 import { initLogger } from "evlog";
 import { createAuthMiddleware } from "evlog/better-auth";
 import type { BetterAuthInstance } from "evlog/better-auth";
@@ -17,9 +16,10 @@ import { cors } from "hono/cors";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
-import "./instrument";
 import { health } from "./health";
 import { auth } from "./services";
+import { createSmoke } from "./smoke";
+import { createSmokeProbes } from "./smoke-probes";
 
 initLogger({
   env: { service: "Biz4kit-server" },
@@ -34,6 +34,18 @@ const app = new Hono<EvlogVariables>();
 
 // Before logging and auth: the health check runs every few seconds.
 app.route("/", health);
+
+// Test-only routes for the post-deploy smoke test: off without SMOKE_SECRET.
+if (ENV.SMOKE_SECRET) {
+  app.route(
+    "/",
+    createSmoke({
+      secret: ENV.SMOKE_SECRET,
+      environment: ENV.APP_ENVIRONMENT,
+      probes: createSmokeProbes(),
+    })
+  );
+}
 
 app.use(
   evlog({
@@ -82,12 +94,10 @@ app.get("/polar/success", (c) => {
 });
 
 // Message and stack only, never request input: it can hold customer details.
-// Sentry gets the same error after scrubbing (D104).
 const logError = (cause: unknown) => {
   console.error(
     cause instanceof Error ? (cause.stack ?? cause.message) : "unknown error"
   );
-  Sentry.captureException(cause);
 };
 
 app.onError((cause, c) => {

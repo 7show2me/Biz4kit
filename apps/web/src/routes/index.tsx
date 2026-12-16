@@ -1,5 +1,5 @@
 import { BrandMark } from "@Biz4kit/ui/components/brand-mark";
-import { buttonVariants } from "@Biz4kit/ui/components/button";
+import { Button } from "@Biz4kit/ui/components/button";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
@@ -18,9 +18,9 @@ function MarketingPage() {
           <BrandMark className="h-5" />
         </span>
         <nav aria-label="Site" className="ml-auto flex items-center gap-2">
-          <Link className={buttonVariants({ variant: "outline" })} to="/login">
+          <Button render={<Link to="/login" />} variant="outline">
             Sign in
-          </Link>
+          </Button>
         </nav>
       </header>
       <main className="tab:px-page mx-auto w-full max-w-5xl flex-1 px-4 py-10">

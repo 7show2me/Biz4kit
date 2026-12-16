@@ -46,17 +46,6 @@ variable "log_retention_days" {
   }
 }
 
-variable "sentry_dsn" {
-  # D104. Not a secret: the same DSN ships in the web app's browser bundle.
-  description = "Sentry project DSN the API and workers report errors to."
-  type        = string
-
-  validation {
-    condition     = can(regex("^https://[^@]+@[^/]+/[0-9]+$", var.sentry_dsn))
-    error_message = "sentry_dsn must be a Sentry DSN (https://<key>@<host>/<project id>)."
-  }
-}
-
 variable "vpc_cidr" {
   description = "Address range of this environment's VPC."
   type        = string
@@ -85,4 +74,12 @@ variable "worker_memory" {
   description = "Fargate memory (MiB) for one worker task."
   type        = number
   default     = 512
+}
+
+variable "wire_extra_secrets" {
+  # Dev only. Step 1: leave false, apply (secrets are created empty), fill them
+  # with `aws secretsmanager put-secret-value`. Step 2: set true and apply again.
+  description = "Inject the dev-only secrets into the API and worker tasks. Set true only after each has a value."
+  type        = bool
+  default     = false
 }

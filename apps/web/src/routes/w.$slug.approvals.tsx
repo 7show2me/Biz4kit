@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { StubScreen } from "@/components/stub-screen";
+import { Approvals } from "@/components/sale-loop/approvals";
 
 export const Route = createFileRoute("/w/$slug/approvals")({
-  component: () => <StubScreen id="approvals" />,
+  component: Screen,
   staticData: { screen: "approvals" },
 });
+
+function Screen() {
+  const params = Route.useParams();
+  return <Approvals slug={params.slug} />;
+}

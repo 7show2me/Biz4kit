@@ -2,6 +2,7 @@ import { Button } from "@Biz4kit/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
+import { WorkspaceEntry } from "@/components/sale-loop/workspace-entry";
 import { authClient } from "@/lib/auth-client";
 import { orpc } from "@/utils/orpc";
 
@@ -29,6 +30,7 @@ function RouteComponent() {
     <div>
       <h1>Dashboard</h1>
       <p>Welcome {session.data?.user.name}</p>
+      <WorkspaceEntry devTools={!import.meta.env.PROD} />
       <p>API: {privateData.data?.message}</p>
       <p>Plan: {hasProSubscription ? "Pro" : "Free"}</p>
       {hasProSubscription ? (

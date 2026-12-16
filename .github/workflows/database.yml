@@ -53,6 +53,8 @@ jobs:
         run: pnpm --filter @Biz4kit/db exec tsx scripts/ci-app-url.ts
       - name: RLS cross-tenant suite and data rules
         run: pnpm --filter @Biz4kit/db test
+      - name: Sale loop API tests
+        run: pnpm --filter @Biz4kit/api test:db
 
   delete:
     if: github.event.action == 'closed'

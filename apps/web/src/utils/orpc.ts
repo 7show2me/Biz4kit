@@ -35,6 +35,9 @@ const link = new RPCLink({
   },
 });
 
+/** Where the API server is: item photos are served from there. */
+export const serverUrl = ENV.VITE_SERVER_URL;
+
 export const client: AppRouterClient = createORPCClient(link);
 
 export const orpc = createTanstackQueryUtils(client);

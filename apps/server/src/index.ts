@@ -14,9 +14,10 @@ import type { EvlogVariables } from "evlog/hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
-import { createContext } from "./context";
+import { createContext, files } from "./context";
 import { ENV } from "./env.server";
 import { health } from "./health";
+import { catalogPhotos } from "./photos";
 import { auth } from "./services";
 import { createSmoke } from "./smoke";
 import { createSmokeProbes } from "./smoke-probes";
@@ -66,6 +67,8 @@ app.use(
     credentials: true,
   })
 );
+
+app.route("/", catalogPhotos(files));
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { FileStore } from "./context";
@@ -7,6 +7,10 @@ import type { FileStore } from "./context";
 export const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 export const proofTypeAllowed = (type: string) =>
   /^image\/[\w.+-]+$/u.test(type) || type === "application/pdf";
+
+/** Item photos: raster images only. SVG can carry script, and photos are served from our own origin. */
+export const photoTypeAllowed = (type: string) =>
+  ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(type);
 
 const SAFE_KEY = /^[\w-]+(?:\/[\w-]+)*$/u;
 
@@ -37,6 +41,11 @@ export function localFileStore(dir: string): FileStore {
         return null;
       }
     },
+    async delete(key) {
+      const file = fileOf(key);
+      await rm(file, { force: true });
+      await rm(`${file}.type`, { force: true });
+    },
   };
 }
 
@@ -50,6 +59,10 @@ export function memoryFileStore(): FileStore {
     },
     get(key) {
       return Promise.resolve(files.get(key) ?? null);
+    },
+    delete(key) {
+      files.delete(key);
+      return Promise.resolve();
     },
   };
 }

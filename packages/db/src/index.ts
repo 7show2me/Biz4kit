@@ -126,3 +126,31 @@ export function withLink<T>(
     return fn(tx, workspaceId);
   });
 }
+
+/**
+ * The public catalog page /c/<slug>: finds the one workspace the slug names through a
+ * narrow RLS policy (migration catalog_slug), then runs `fn` inside it. Unknown slug → null.
+ */
+export function withCatalog<T>(
+  db: Database,
+  slug: string,
+  fn: (tx: Transaction, workspaceId: string) => Promise<T>
+): Promise<T | null> {
+  if (!slug) {
+    return Promise.resolve(null);
+  }
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.catalog_slug', ${slug}, true)`);
+    const { rows } = await tx.execute<{ id: string }>(
+      sql`select id from workspace where slug = ${slug} limit 1`
+    );
+    const workspaceId = rows[0]?.id;
+    if (!workspaceId) {
+      return null;
+    }
+    await tx.execute(
+      sql`select set_config('app.workspace_id', ${workspaceId}, true)`
+    );
+    return fn(tx, workspaceId);
+  });
+}

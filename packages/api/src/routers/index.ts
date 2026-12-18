@@ -1,8 +1,8 @@
 import type { RouterClient } from "@orpc/server";
 
 import { protectedProcedure, publicProcedure } from "../index";
+import { catalogPublicRouter, catalogRouter } from "./catalog";
 import {
-  catalogRouter,
   customersRouter,
   invoicesRouter,
   outboxRouter,
@@ -22,6 +22,7 @@ export const appRouter = {
   workspace: workspaceRouter,
   setup: setupRouter,
   catalog: catalogRouter,
+  catalogPublic: catalogPublicRouter,
   customers: customersRouter,
   replies: repliesRouter,
   invoices: invoicesRouter,

@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 
 import { withUser, withWorkspace } from "@Biz4kit/db";
 import {
-  catalogItem,
   customer,
   invoice,
   invoiceLine,
@@ -28,7 +27,6 @@ import {
   loadInvoice,
   loadInvoices,
   nextNumber,
-  num,
   payPath,
   refreshCache,
   rejectPayment,
@@ -44,7 +42,6 @@ const id = z.uuid();
 const paise = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const gstRate = z.number().min(0).max(100).nullable();
 const text = z.string().trim().max(500);
-const optText = text.nullable().optional();
 
 // ---------- workspace ----------
 
@@ -96,73 +93,6 @@ export const workspaceRouter = {
       });
       return { slug: wsSlug };
     }),
-};
-
-// ---------- catalog ----------
-
-const itemOut = (r: typeof catalogItem.$inferSelect) => ({
-  id: r.id,
-  name: r.name,
-  pricePaise: Number(r.pricePaise),
-  gstRate: num(r.gstRate),
-  hsn: r.hsn,
-  unit: r.unit,
-  category: r.category,
-  description: r.description,
-  showPrice: r.showPrice,
-  active: r.active,
-});
-
-export const catalogRouter = {
-  list: workspaceProcedure.input(z.object({ slug })).handler(({ context }) =>
-    context.ws.run(async (tx) => {
-      const rows = await tx
-        .select()
-        .from(catalogItem)
-        .orderBy(asc(catalogItem.sort), asc(catalogItem.name));
-      return rows.map(itemOut);
-    })
-  ),
-  save: workspaceProcedure
-    .input(
-      z.object({
-        slug,
-        id: id.optional(),
-        name: text.min(1),
-        pricePaise: paise,
-        gstRate,
-        hsn: optText,
-        unit: optText,
-        category: optText,
-        description: z.string().max(5000).nullable().optional(),
-        showPrice: z.boolean(),
-      })
-    )
-    .handler(({ context, input }) =>
-      context.ws.run(async (tx) => {
-        const values = {
-          name: input.name,
-          pricePaise: BigInt(input.pricePaise),
-          gstRate: input.gstRate === null ? null : String(input.gstRate),
-          hsn: input.hsn ?? null,
-          unit: input.unit ?? null,
-          category: input.category ?? null,
-          description: input.description ?? null,
-          showPrice: input.showPrice,
-        };
-        const [row] = input.id
-          ? await tx
-              .update(catalogItem)
-              .set(values)
-              .where(eq(catalogItem.id, input.id))
-              .returning()
-          : await tx.insert(catalogItem).values(values).returning();
-        if (!row) {
-          throw fail("Item not found.", "NOT_FOUND");
-        }
-        return itemOut(row);
-      })
-    ),
 };
 
 // ---------- customers ----------

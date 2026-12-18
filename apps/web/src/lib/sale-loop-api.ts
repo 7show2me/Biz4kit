@@ -1,7 +1,8 @@
 // Types and a client for the sale loop procedures, derived from the API router.
 import type { AppRouterClient } from "@Biz4kit/api/routers/index";
 
-import { client } from "@/utils/orpc";
+import { assetUrl } from "@/lib/catalog";
+import { client, serverUrl } from "@/utils/orpc";
 
 type Api = AppRouterClient;
 type Out<F extends (...args: never[]) => Promise<unknown>> = Awaited<
@@ -12,6 +13,11 @@ type In<F extends (...args: never[]) => unknown> = Parameters<F>[0];
 export type Workspace = Out<Api["workspace"]["mine"]>[number];
 export type Item = Out<Api["catalog"]["list"]>[number];
 export type ItemInput = In<Api["catalog"]["save"]>;
+export type CatalogInfo = Out<Api["catalog"]["info"]>;
+export type ImportPreview = Out<Api["catalog"]["importPreview"]>;
+export type ImportMapping = In<Api["catalog"]["import"]>["mapping"];
+export type ImportResult = Out<Api["catalog"]["import"]>;
+export type ShareMessage = Out<Api["catalog"]["shareMessage"]>;
 export type Customer = Out<Api["customers"]["list"]>[number];
 export type CustomerInput = In<Api["customers"]["save"]>;
 export type ReplyInput = In<Api["replies"]["create"]>;
@@ -42,10 +48,28 @@ export type LoopClient = Pick<
 // read when a screen asks for data.
 const raw = (): LoopClient => client;
 
+// Photo paths from the API become full addresses on the API server.
+const withUrls = <T extends { photoUrls: string[] }>(item: T): T => ({
+  ...item,
+  photoUrls: item.photoUrls.map((u) => assetUrl(u, serverUrl)),
+});
+
 export const loopClient: LoopClient = {
   catalog: {
-    list: (input) => raw().catalog.list(input),
-    save: (input) => raw().catalog.save(input),
+    addPhoto: async (input) => withUrls(await raw().catalog.addPhoto(input)),
+    import: (input) => raw().catalog.import(input),
+    importPreview: (input) => raw().catalog.importPreview(input),
+    info: (input) => raw().catalog.info(input),
+    list: async (input) => {
+      const items = await raw().catalog.list(input);
+      return items.map((i) => withUrls(i));
+    },
+    removePhoto: async (input) =>
+      withUrls(await raw().catalog.removePhoto(input)),
+    reorder: (input) => raw().catalog.reorder(input),
+    save: async (input) => withUrls(await raw().catalog.save(input)),
+    shareMessage: (input) => raw().catalog.shareMessage(input),
+    toggle: async (input) => withUrls(await raw().catalog.toggle(input)),
   },
   customers: {
     list: (input) => raw().customers.list(input),
@@ -72,6 +96,7 @@ export const loopClient: LoopClient = {
 // Query keys, one place, so a mutation can refresh the lists it changes.
 export const loopKeys = {
   catalog: (slug: string) => ["loop", slug, "catalog"] as const,
+  catalogInfo: (slug: string) => ["loop", slug, "catalog-info"] as const,
   customers: (slug: string) => ["loop", slug, "customers"] as const,
   invoice: (slug: string, id: string) =>
     ["loop", slug, "invoices", id] as const,

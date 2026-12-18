@@ -4,7 +4,7 @@
 // Money is in integer paise. The totals and GST rules are the ones in ./invoices; nothing is repeated here.
 
 import { inr } from "./format";
-import { totals } from "./invoices";
+import { lineAmount, totals } from "./invoices";
 import type { GstParty, LineInput } from "./invoices";
 
 export interface DocLine {
@@ -13,6 +13,9 @@ export interface DocLine {
   ratePaise: number;
   gstRate: number | null;
   hsn: string | null;
+  /** An optional line the customer may untick on the pay page (D102); unticked counts 0. */
+  optional?: boolean;
+  selected?: boolean;
 }
 
 export interface DocComment {
@@ -106,11 +109,15 @@ export const canEditDoc = (
   !inv.cancelled &&
   !payments.some((p) => p.status === "approved");
 
+/** The Accountant is read-only plus export (D91): no saving and no comments. */
+export const canWriteDoc = (role: string) => role !== "accountant";
+
 export interface VersionSnapshot {
   version: number;
   totalPaise: number;
   lines: DocLine[];
   scopeText: string | null;
+  discountPaise: number;
   savedAt: string;
   by: string;
 }
@@ -156,6 +163,8 @@ const lineInput = (l: DocLine): LineInput => ({
   qty: l.qty,
   ratePaise: l.ratePaise,
   gstRate: l.gstRate,
+  optional: l.optional,
+  selected: l.selected,
 });
 
 const paragraphs = (text: string) =>
@@ -206,7 +215,7 @@ export function renderDoc(doc: Doc, ctx: RenderContext): DocView {
         l.hsn ? `${l.name} (HSN / SAC ${l.hsn})` : l.name,
         String(l.qty),
         inr(l.ratePaise),
-        inr(Math.round(l.qty * l.ratePaise)),
+        inr(lineAmount(lineInput(l))),
       ],
     });
   }

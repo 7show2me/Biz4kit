@@ -134,6 +134,7 @@ describe("doc editor", () => {
       ],
       scopeText: "Scope",
       slug: "demo",
+      version: 1,
     });
   });
 
@@ -165,6 +166,7 @@ describe("doc editor", () => {
         versions: [
           {
             by: "Asha",
+            discountPaise: 0,
             lines: [],
             savedAt: "",
             scopeText: null,

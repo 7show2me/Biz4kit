@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canEditDoc,
+  canWriteDoc,
   docFromParts,
   docToParts,
   normalizeDoc,
@@ -9,6 +10,7 @@ import {
   snapshotOf,
 } from "./doc";
 import type { Doc } from "./doc";
+import { totals } from "./invoices";
 
 const ws = { gstin: "27AAAAA0000A1Z5", stateCode: "27" };
 const header = {
@@ -122,6 +124,7 @@ describe("versions and edit rule", () => {
       totalPaise: 141_600,
       lines,
       scopeText: "x",
+      discountPaise: 0,
       savedAt: "2026-12-18T10:00:00.000Z",
       by: "Asha",
     });
@@ -135,5 +138,50 @@ describe("versions and edit rule", () => {
     expect(canEditDoc(open, [{ status: "approved" }])).toBe(false);
     expect(canEditDoc({ ...open, invNumber: "INV-2627-0001" }, [])).toBe(false);
     expect(canEditDoc({ ...open, cancelled: true }, [])).toBe(false);
+  });
+});
+
+describe("doc review fixes", () => {
+  it("leaves the Accountant read-only (D91)", () => {
+    expect(canWriteDoc("accountant")).toBe(false);
+    expect(canWriteDoc("staff")).toBe(true);
+    expect(canWriteDoc("owner")).toBe(true);
+  });
+
+  it("counts an unticked optional line as 0, as the shared totals do (D102)", () => {
+    const withOptional = [
+      ...lines,
+      {
+        name: "Extra",
+        qty: 1,
+        ratePaise: 30_000,
+        gstRate: 18,
+        hsn: null,
+        optional: true,
+        selected: false,
+      },
+    ];
+    const view = renderDoc(
+      docFromParts({
+        lines: withOptional,
+        scopeText: null,
+        discountPaise: 0,
+        comments: [],
+      }),
+      { ws, customer: ws, header, audience: "customer" }
+    );
+    const t = totals(ws, ws, withOptional, 0);
+    const grand = view.rows.find((r) => r.kind === "grand");
+    const extra = view.rows.find((r) => r.cells[0] === "Extra");
+    expect(t.subtotalPaise).toBe(120_000);
+    expect(grand?.cells[1]).toBe(
+      renderDoc(doc(), {
+        ws,
+        customer: ws,
+        header,
+        audience: "customer",
+      }).rows.find((r) => r.kind === "grand")?.cells[1]
+    );
+    expect(extra?.cells[3]).toBe("₹0");
   });
 });

@@ -465,6 +465,8 @@ export const docLines = (x: Loaded): DocLine[] =>
     ratePaise: Number(l.ratePaise),
     gstRate: num(l.gstRate),
     hsn: l.hsn,
+    optional: l.optional,
+    selected: l.selected,
   }));
 
 export const docOf = (x: Loaded) =>

@@ -95,6 +95,7 @@ describe.skipIf(!hasDb)("doc editor", () => {
       ],
       scopeText: "Two visits in January.",
       discountPaise: 0,
+      version: 1,
     });
     expect(saved.version).toBe(2);
     const d = await owner.invoices.get({ slug, id: reply.id });
@@ -106,6 +107,26 @@ describe.skipIf(!hasDb)("doc editor", () => {
     expect(d.versions).toEqual([
       expect.objectContaining({ version: 1, totalPaise: 100_000 }),
     ]);
+    // A second save from the stale version 1 is refused, not written over version 2.
+    await expect(
+      owner.doc.save({
+        slug,
+        id: reply.id,
+        lines: [
+          {
+            itemId: null,
+            name: "Haircut",
+            qty: 1,
+            ratePaise: 100_000,
+            gstRate: 18,
+            hsn: "9997",
+          },
+        ],
+        scopeText: null,
+        discountPaise: 0,
+        version: 1,
+      })
+    ).rejects.toThrow(/saved version 2/iu);
   });
 
   it("rejects an empty document and a foreign workspace", async () => {
@@ -117,6 +138,7 @@ describe.skipIf(!hasDb)("doc editor", () => {
         lines: [],
         scopeText: null,
         discountPaise: 0,
+        version: 1,
       })
     ).rejects.toThrow();
     await expect(
@@ -135,6 +157,7 @@ describe.skipIf(!hasDb)("doc editor", () => {
         ],
         scopeText: null,
         discountPaise: 0,
+        version: 1,
       })
     ).rejects.toThrow(/not found/iu);
   });
@@ -186,6 +209,7 @@ describe.skipIf(!hasDb)("doc editor", () => {
         ],
         scopeText: null,
         discountPaise: 0,
+        version: 1,
       })
     ).rejects.toThrow(/cannot be edited/iu);
     const d = await owner.invoices.get({ slug, id: reply.id });

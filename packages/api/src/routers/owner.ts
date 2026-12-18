@@ -20,6 +20,7 @@ import {
   COMMENT_MAX,
   SCOPE_MAX,
   canEditDoc,
+  canWriteDoc,
   normalizeDoc,
   snapshotOf,
 } from "../biz/doc";
@@ -377,6 +378,7 @@ export const invoicesRouter = {
               totalPaise: h.totalPaise ?? 0,
               lines: h.lines ?? [],
               scopeText: h.scopeText ?? null,
+              discountPaise: h.discountPaise ?? 0,
               savedAt: h.savedAt ?? "",
               by: h.by ?? "",
             }))
@@ -414,11 +416,24 @@ export const invoicesRouter = {
 const docLineInput = z.object({
   itemId: id.nullable().optional(),
   name: text.min(1),
-  qty: z.number().positive().max(1e9),
+  // invoice_line.qty is numeric(12, 3): at most 9 whole digits and 3 decimals, and above 0.
+  qty: z
+    .number()
+    .min(0.001)
+    .max(999_999_999.999)
+    .refine((q) => Math.abs(q * 1000 - Math.round(q * 1000)) < 1e-6, {
+      message: "Quantity has at most 3 decimals.",
+    }),
   ratePaise: paise,
   gstRate,
   hsn: z.string().trim().max(20).nullable(),
 });
+
+const readOnly = () =>
+  fail(
+    "The Accountant role is read-only. It cannot edit documents.",
+    "FORBIDDEN"
+  );
 
 export const docRouter = {
   // Save the edited blocks as a new version under the same number (D60). The replaced version goes to history.
@@ -427,13 +442,18 @@ export const docRouter = {
       z.object({
         slug,
         id,
+        // The version the editor started from: a save over a newer version is refused, not lost.
+        version: z.number().int().positive(),
         lines: z.array(docLineInput).min(1, "Add at least one line.").max(200),
         scopeText: z.string().max(SCOPE_MAX).nullable(),
         discountPaise: paise,
       })
     )
-    .handler(({ context, input }) =>
-      context.ws.run(async (tx) => {
+    .handler(({ context, input }) => {
+      if (!canWriteDoc(context.ws.role)) {
+        throw readOnly();
+      }
+      return context.ws.run(async (tx) => {
         const ws = await workspaceRow(tx, context.ws.id);
         const [locked] = await tx
           .select({ id: invoice.id })
@@ -447,6 +467,19 @@ export const docRouter = {
         if (!canEditDoc(before.inv, before.payments)) {
           throw fail(
             "This document is paid or closed. It cannot be edited.",
+            "CONFLICT"
+          );
+        }
+        if (before.inv.version !== input.version) {
+          throw fail(
+            `Someone saved version ${before.inv.version} after you opened this document. Open it again to see the changes.`,
+            "CONFLICT"
+          );
+        }
+        // Optional lines carry the customer's tick (D102); this editor does not keep it yet.
+        if (before.lines.some((l) => l.optional)) {
+          throw fail(
+            "Documents with optional lines cannot be edited here yet.",
             "CONFLICT"
           );
         }
@@ -478,6 +511,7 @@ export const docRouter = {
           totalPaise: f0.totalPaise,
           lines: docLines(before),
           scopeText: before.inv.scopeText,
+          discountPaise: Number(before.inv.discountPaise),
           savedAt: new Date().toISOString(),
           by: context.ws.memberName,
         });
@@ -505,15 +539,18 @@ export const docRouter = {
           .where(eq(invoice.id, input.id));
         const { f } = await refreshCache(tx, ws, input.id);
         return { version: before.inv.version + 1, totalPaise: f.totalPaise };
-      })
-    ),
+      });
+    }),
   // A team comment, stamped with the signed-in member. Never shown to the customer.
   comment: workspaceProcedure
     .input(
       z.object({ slug, id, text: z.string().trim().min(1).max(COMMENT_MAX) })
     )
-    .handler(({ context, input }) =>
-      context.ws.run(async (tx) => {
+    .handler(({ context, input }) => {
+      if (!canWriteDoc(context.ws.role)) {
+        throw readOnly();
+      }
+      return context.ws.run(async (tx) => {
         const [row] = await tx
           .select()
           .from(invoice)
@@ -533,8 +570,8 @@ export const docRouter = {
           .set({ comments: [...row.comments, comment] })
           .where(eq(invoice.id, input.id));
         return comment;
-      })
-    ),
+      });
+    }),
   // The PDF of the document the customer sees: the same view as the web page, without team comments.
   pdf: workspaceProcedure
     .input(z.object({ slug, id }))

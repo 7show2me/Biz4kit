@@ -32,6 +32,8 @@ export interface DraftDocLine {
 
 export interface DraftDoc {
   discount: string;
+  /** The version the editor started from; the server refuses a save over a newer one. */
+  version: number;
   lines: DraftDocLine[];
   scopeText: string;
 }
@@ -59,6 +61,7 @@ export const draftFromDetail = (inv: InvoiceDetail): DraftDoc => ({
   discount: inv.discountPaise ? paiseToRupees(inv.discountPaise) : "",
   lines: inv.lines.map((l, i) => draftLine(l, inv.itemIds[i] ?? null)),
   scopeText: inv.scopeText ?? "",
+  version: inv.version,
 });
 
 const qtyOf = (l: DraftDocLine) => {
@@ -87,6 +90,7 @@ export const buildDocInput = (
   })),
   scopeText: d.scopeText.trim() || null,
   slug,
+  version: d.version,
 });
 
 /** The live preview: the same pure renderDoc the server and the PDF use. */
@@ -348,6 +352,7 @@ export function DocEditor({
   const useVersion = (v: DocVersion) => {
     setDraft((d) => ({
       ...d,
+      discount: v.discountPaise ? paiseToRupees(v.discountPaise) : "",
       lines: v.lines.map((l) => draftLine(l)),
       scopeText: v.scopeText ?? "",
     }));

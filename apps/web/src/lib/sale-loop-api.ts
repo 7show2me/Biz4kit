@@ -26,6 +26,10 @@ export type ReplyCreated = Out<Api["replies"]["create"]>;
 export type InvoiceSummary = Out<Api["invoices"]["list"]>[number];
 export type InvoiceDetail = Out<Api["invoices"]["get"]>;
 export type Line = InvoiceDetail["lines"][number];
+export type DocSaveInput = In<Api["doc"]["save"]>;
+export type DocComment = InvoiceDetail["comments"][number];
+export type DocVersion = InvoiceDetail["versions"][number];
+export type DocFile = Out<Api["doc"]["pdf"]>;
 export type Totals = InvoiceDetail["totals"];
 export type PaymentRow = InvoiceDetail["payments"][number];
 export type PendingPayment = Out<Api["payments"]["pending"]>[number];
@@ -37,6 +41,7 @@ export type LoopClient = Pick<
   Api,
   | "catalog"
   | "customers"
+  | "doc"
   | "invoices"
   | "outbox"
   | "payments"
@@ -74,6 +79,11 @@ export const loopClient: LoopClient = {
   customers: {
     list: (input) => raw().customers.list(input),
     save: (input) => raw().customers.save(input),
+  },
+  doc: {
+    comment: (input) => raw().doc.comment(input),
+    pdf: (input) => raw().doc.pdf(input),
+    save: (input) => raw().doc.save(input),
   },
   invoices: {
     get: (input) => raw().invoices.get(input),

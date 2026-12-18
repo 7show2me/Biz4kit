@@ -1,19 +1,25 @@
 import { Button } from "@Biz4kit/ui/components/button";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Copy, MessageCircle, Smartphone } from "lucide-react";
+import {
+  BadgeCheck,
+  Copy,
+  FileDown,
+  MessageCircle,
+  Pencil,
+  Smartphone,
+} from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { StatusPill } from "@/components/status-pill";
 import { METHODS, fmtDate } from "@/lib/money";
 import { loopClient, loopKeys } from "@/lib/sale-loop-api";
-import type {
-  InvoiceDetail as Detail,
-  Line,
-  Totals,
-} from "@/lib/sale-loop-api";
+import type { DocFile, InvoiceDetail as Detail } from "@/lib/sale-loop-api";
 import { FAMILIES } from "@/lib/status";
 
+import { DocEditor, useWide } from "./doc-editor";
+import { DocViewRows } from "./doc-view";
 import { DocNo, ErrorLine, InvoiceStatus, Loading, Money, Page } from "./parts";
 
 // The pay link as the customer opens it, and a WhatsApp share that carries the link only.
@@ -21,45 +27,6 @@ export const payUrlOf = (origin: string, payPath: string) =>
   `${origin.replace(/\/$/u, "")}${payPath}`;
 export const whatsAppUrlOf = (url: string) =>
   `https://wa.me/?text=${encodeURIComponent(url)}`;
-
-function TotalRow({ label, paise }: { label: string; paise: number }) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <Money paise={paise} />
-    </div>
-  );
-}
-
-// Totals box as sales.js totalsBox: the rate shows in the label when every line has one rate.
-function TotalsBox({ lines, totals }: { lines: Line[]; totals: Totals }) {
-  const rates = [...new Set(lines.map((l) => l.gstRate ?? 0))];
-  const half = rates.length === 1 ? ` ${(rates[0] ?? 0) / 2}%` : "";
-  const full = rates.length === 1 ? ` ${rates[0] ?? 0}%` : "";
-  return (
-    <div className="flex justify-end">
-      <div
-        className="tab:w-56 text-body-sm flex w-full flex-col gap-1"
-        data-totals
-      >
-        <TotalRow label="Taxable" paise={totals.subtotalPaise} />
-        {totals.igstPaise ? (
-          <TotalRow label={`IGST${full}`} paise={totals.igstPaise} />
-        ) : null}
-        {totals.cgstPaise ? (
-          <TotalRow label={`CGST${half}`} paise={totals.cgstPaise} />
-        ) : null}
-        {totals.sgstPaise ? (
-          <TotalRow label={`SGST${half}`} paise={totals.sgstPaise} />
-        ) : null}
-        <div className="border-border flex justify-between border-t pt-1 font-semibold">
-          <span>Total</span>
-          <Money className="text-money" paise={totals.totalPaise} />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function PaymentStatus({ status }: { status: string }) {
   return (FAMILIES.Payment as readonly string[]).includes(status) ? (
@@ -120,7 +87,27 @@ function PayLink({ payPath }: { payPath: string }) {
   );
 }
 
+// Save the PDF the server draws from the same view as the page above.
+function saveFile(file: DocFile) {
+  const bytes = Uint8Array.from(
+    atob(file.dataBase64),
+    (c) => c.codePointAt(0) ?? 0
+  );
+  const url = URL.createObjectURL(new Blob([bytes], { type: file.type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function DetailView({ inv, slug }: { inv: Detail; slug: string }) {
+  const [editing, setEditing] = useState(false);
+  const wide = useWide();
+  const download = useMutation({
+    mutationFn: async () =>
+      saveFile(await loopClient.doc.pdf({ id: inv.id, slug })),
+  });
   const pending = inv.payments.filter((p) => p.status === "pending");
   const open = Math.max(0, inv.totalPaise - inv.paidPaise);
   return (
@@ -149,42 +136,39 @@ function DetailView({ inv, slug }: { inv: Detail; slug: string }) {
 
       <div className="web:flex-row flex flex-col gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="rounded-control border-border overflow-x-auto border">
-            <table className="w-full border-collapse">
-              <thead className="bg-muted">
-                <tr>
-                  <th className="px-2 py-1 text-left">Item</th>
-                  <th className="px-2 py-1 text-right">Qty</th>
-                  <th className="px-2 py-1 text-right">Rate</th>
-                  <th className="px-2 py-1 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {inv.lines.map((l, index) => (
-                  // Lines are snapshots without ids; their order is fixed.
-                  // oxlint-disable-next-line no-array-index-key -- fixed order
-                  <tr className="border-border border-t" key={index}>
-                    <td className="px-2 py-1">
-                      <span className="font-medium">{l.name}</span>
-                      {l.hsn ? (
-                        <span className="text-caption text-muted-foreground block">
-                          HSN / SAC {l.hsn}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-1 text-right font-mono">{l.qty}</td>
-                    <td className="px-2 py-1 text-right">
-                      <Money paise={l.ratePaise} />
-                    </td>
-                    <td className="px-2 py-1 text-right">
-                      <Money paise={l.amountPaise} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <TotalsBox lines={inv.lines} totals={inv.totals} />
+          {editing ? (
+            <DocEditor
+              inv={inv}
+              onClose={() => setEditing(false)}
+              slug={slug}
+              wide={wide}
+            />
+          ) : (
+            <>
+              <DocViewRows view={inv.view} />
+              <div className="flex flex-wrap gap-2">
+                {inv.editable ? (
+                  <Button
+                    onClick={() => setEditing(true)}
+                    type="button"
+                    variant="outline"
+                  >
+                    <Pencil />
+                    Edit document
+                  </Button>
+                ) : null}
+                <Button
+                  onClick={() => download.mutate()}
+                  type="button"
+                  variant="outline"
+                >
+                  <FileDown />
+                  PDF
+                </Button>
+              </div>
+              {download.error ? <ErrorLine error={download.error} /> : null}
+            </>
+          )}
         </div>
 
         <aside className="web:w-aside flex shrink-0 flex-col gap-3">

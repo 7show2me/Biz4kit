@@ -16,12 +16,23 @@ import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { addDays, todayIst } from "../biz/invoices";
+import {
+  COMMENT_MAX,
+  SCOPE_MAX,
+  canEditDoc,
+  normalizeDoc,
+  snapshotOf,
+} from "../biz/doc";
+import type { DocLine, VersionSnapshot } from "../biz/doc";
+import { viewToPdf } from "../biz/doc-pdf";
+import { addDays, customerState, todayIst } from "../biz/invoices";
 import { newToken } from "../biz/payments";
 import { protectedProcedure, workspaceProcedure } from "../index";
 import {
   approvePayment,
   fail,
+  docLines,
+  docView,
   figures,
   iso,
   lineOut,
@@ -352,7 +363,36 @@ export const invoicesRouter = {
           ...summary(ws, x),
           payBy: x.inv.payBy,
           lines: x.lines.map(lineOut),
+          itemIds: x.lines.map((l) => l.itemId),
           totals: f.totals,
+          version: x.inv.version,
+          scopeText: x.inv.scopeText,
+          discountPaise: Number(x.inv.discountPaise),
+          comments: x.inv.comments,
+          editable: canEditDoc(x.inv, x.payments),
+          versions: (x.inv.history as Partial<VersionSnapshot>[])
+            .filter((h) => typeof h.version === "number" && h.lines)
+            .map((h) => ({
+              version: h.version ?? 0,
+              totalPaise: h.totalPaise ?? 0,
+              lines: h.lines ?? [],
+              scopeText: h.scopeText ?? null,
+              savedAt: h.savedAt ?? "",
+              by: h.by ?? "",
+            }))
+            .toSorted((a, b) => b.version - a.version),
+          view: docView(ws, x, "owner"),
+          // What the live preview in the editor needs to render the same view (no customer GSTIN is sent).
+          gst: {
+            ws: { gstin: ws.gstin, stateCode: ws.stateCode },
+            customer: { gstin: null, stateCode: customerState(x.cust) },
+          },
+          header: {
+            businessName: ws.name,
+            number: x.inv.invNumber ?? x.inv.piNumber,
+            customerName: x.cust?.name ?? "",
+            payBy: x.inv.invNumber ? null : x.inv.payBy,
+          },
           payments: x.payments
             .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map((p) => ({
@@ -366,6 +406,147 @@ export const invoicesRouter = {
               byCustomer: p.byCustomer,
             })),
           payPath: payPath(x.inv.token),
+        };
+      })
+    ),
+};
+
+const docLineInput = z.object({
+  itemId: id.nullable().optional(),
+  name: text.min(1),
+  qty: z.number().positive().max(1e9),
+  ratePaise: paise,
+  gstRate,
+  hsn: z.string().trim().max(20).nullable(),
+});
+
+export const docRouter = {
+  // Save the edited blocks as a new version under the same number (D60). The replaced version goes to history.
+  save: workspaceProcedure
+    .input(
+      z.object({
+        slug,
+        id,
+        lines: z.array(docLineInput).min(1, "Add at least one line.").max(200),
+        scopeText: z.string().max(SCOPE_MAX).nullable(),
+        discountPaise: paise,
+      })
+    )
+    .handler(({ context, input }) =>
+      context.ws.run(async (tx) => {
+        const ws = await workspaceRow(tx, context.ws.id);
+        const [locked] = await tx
+          .select({ id: invoice.id })
+          .from(invoice)
+          .where(eq(invoice.id, input.id))
+          .for("update");
+        if (!locked) {
+          throw fail("Invoice not found.", "NOT_FOUND");
+        }
+        const before = await loadInvoice(tx, input.id);
+        if (!canEditDoc(before.inv, before.payments)) {
+          throw fail(
+            "This document is paid or closed. It cannot be edited.",
+            "CONFLICT"
+          );
+        }
+        if (before.lines.some((l) => l.serial)) {
+          throw fail(
+            "Lines with serial numbers cannot be edited here yet.",
+            "CONFLICT"
+          );
+        }
+        const kept = input.lines.filter((l) => l.qty > 0 && l.name.trim());
+        let lines: DocLine[] = [];
+        try {
+          const d = normalizeDoc({
+            blocks: [
+              { type: "scope", text: input.scopeText ?? "" },
+              { type: "lines", lines: kept },
+              { type: "totals", discountPaise: input.discountPaise },
+            ],
+          });
+          lines = d.blocks.flatMap((b) => (b.type === "lines" ? b.lines : []));
+        } catch (error) {
+          throw fail(
+            error instanceof Error ? error.message : "Check the document."
+          );
+        }
+        const f0 = figures(ws, before);
+        const snapshot = snapshotOf({
+          version: before.inv.version,
+          totalPaise: f0.totalPaise,
+          lines: docLines(before),
+          scopeText: before.inv.scopeText,
+          savedAt: new Date().toISOString(),
+          by: context.ws.memberName,
+        });
+        await tx.delete(invoiceLine).where(eq(invoiceLine.invoiceId, input.id));
+        await tx.insert(invoiceLine).values(
+          lines.map((l, sort) => ({
+            invoiceId: input.id,
+            itemId: kept[sort]?.itemId ?? null,
+            name: l.name,
+            qty: String(l.qty),
+            ratePaise: BigInt(l.ratePaise),
+            gstRate: l.gstRate === null ? null : String(l.gstRate),
+            hsn: l.hsn,
+            sort,
+          }))
+        );
+        await tx
+          .update(invoice)
+          .set({
+            version: before.inv.version + 1,
+            history: [...(before.inv.history as unknown[]), snapshot],
+            scopeText: input.scopeText?.trim() || null,
+            discountPaise: BigInt(input.discountPaise),
+          })
+          .where(eq(invoice.id, input.id));
+        const { f } = await refreshCache(tx, ws, input.id);
+        return { version: before.inv.version + 1, totalPaise: f.totalPaise };
+      })
+    ),
+  // A team comment, stamped with the signed-in member. Never shown to the customer.
+  comment: workspaceProcedure
+    .input(
+      z.object({ slug, id, text: z.string().trim().min(1).max(COMMENT_MAX) })
+    )
+    .handler(({ context, input }) =>
+      context.ws.run(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(invoice)
+          .where(eq(invoice.id, input.id))
+          .for("update");
+        if (!row) {
+          throw fail("Invoice not found.", "NOT_FOUND");
+        }
+        const comment = {
+          id: randomUUID(),
+          author: context.ws.memberName,
+          text: input.text,
+          at: new Date().toISOString(),
+        };
+        await tx
+          .update(invoice)
+          .set({ comments: [...row.comments, comment] })
+          .where(eq(invoice.id, input.id));
+        return comment;
+      })
+    ),
+  // The PDF of the document the customer sees: the same view as the web page, without team comments.
+  pdf: workspaceProcedure
+    .input(z.object({ slug, id }))
+    .handler(({ context, input }) =>
+      context.ws.run(async (tx) => {
+        const ws = await workspaceRow(tx, context.ws.id);
+        const x = await loadInvoice(tx, input.id);
+        const bytes = viewToPdf(docView(ws, x, "customer"));
+        return {
+          name: `${x.inv.invNumber ?? x.inv.piNumber ?? "document"}.pdf`,
+          type: "application/pdf",
+          dataBase64: Buffer.from(bytes).toString("base64"),
         };
       })
     ),

@@ -15,6 +15,8 @@ import { ORPCError } from "@orpc/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { docFromParts, renderDoc } from "./biz/doc";
+import type { DocComment, DocLine } from "./biz/doc";
 import { fill, fmtLong, inr } from "./biz/format";
 import {
   formatNumber,
@@ -453,3 +455,40 @@ export async function rejectPayment(
   }
   return { invoiceStatus: f.status, invNumber: x.inv.invNumber };
 }
+
+// ---------- doc editor ----------
+
+export const docLines = (x: Loaded): DocLine[] =>
+  x.lines.map((l) => ({
+    name: l.name,
+    qty: Number(l.qty),
+    ratePaise: Number(l.ratePaise),
+    gstRate: num(l.gstRate),
+    hsn: l.hsn,
+  }));
+
+export const docOf = (x: Loaded) =>
+  docFromParts({
+    lines: docLines(x),
+    scopeText: x.inv.scopeText,
+    discountPaise: Number(x.inv.discountPaise),
+    comments: x.inv.comments as DocComment[],
+  });
+
+/** The one view the web page and the PDF both draw (WBS 2.3). */
+export const docView = (
+  ws: WorkspaceRow,
+  x: Loaded,
+  audience: "customer" | "owner"
+) =>
+  renderDoc(docOf(x), {
+    ws,
+    customer: x.cust,
+    header: {
+      businessName: ws.name,
+      number: x.inv.invNumber ?? x.inv.piNumber,
+      customerName: x.cust?.name ?? "",
+      payBy: x.inv.invNumber ? null : x.inv.payBy,
+    },
+    audience,
+  });

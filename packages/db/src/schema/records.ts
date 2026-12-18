@@ -175,6 +175,12 @@ export const invoice = pgTable.withRLS(
     jobId: uuid("job_id"),
     version: integer("version").notNull().default(1),
     history: jsonb("history").$type<unknown[]>().notNull().default([]),
+    // The doc editor's scope text and team comments (WBS 2.3). Comments are never shown to the customer.
+    scopeText: text("scope_text"),
+    comments: jsonb("comments")
+      .$type<{ id: string; author: string; text: string; at: string }[]>()
+      .notNull()
+      .default([]),
     discountPaise: paise("discount_paise").notNull().default(0n),
     payBy: date("pay_by"),
     dueDate: date("due_date"),

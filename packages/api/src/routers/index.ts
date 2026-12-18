@@ -4,6 +4,7 @@ import { protectedProcedure, publicProcedure } from "../index";
 import {
   catalogRouter,
   customersRouter,
+  docRouter,
   invoicesRouter,
   outboxRouter,
   paymentsRouter,
@@ -23,6 +24,7 @@ export const appRouter = {
   customers: customersRouter,
   replies: repliesRouter,
   invoices: invoicesRouter,
+  doc: docRouter,
   payments: paymentsRouter,
   outbox: outboxRouter,
   pay: payRouter,

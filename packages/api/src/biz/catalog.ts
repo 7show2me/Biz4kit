@@ -148,13 +148,25 @@ export interface ImportItem {
   gstRate: number | null;
   moq: number | null;
 }
+/** Same limits as the item editor (catalog.save): short fields, description and MOQ. */
+export const MAX_TEXT = 500;
+export const MAX_DESCRIPTION = 5000;
+export const MAX_MOQ = 1_000_000;
+
 export interface ImportError {
   line: number;
   msg: string;
 }
 
 const rowProblem = (
-  f: { name: string; price: string; gst: string; moq: string },
+  f: {
+    name: string;
+    price: string;
+    gst: string;
+    moq: string;
+    short: string[];
+    description: string;
+  },
   pricePaise: number | null,
   gstRate: number | null,
   names: Set<string>
@@ -174,8 +186,17 @@ const rowProblem = (
   ) {
     return `GST rate "${f.gst}" is not a percentage`;
   }
-  if (f.moq !== "" && !(/^\d+$/u.test(f.moq) && Number(f.moq) >= 1)) {
-    return "minimum order is a whole number of 1 or more, or leave it empty";
+  if (
+    f.moq !== "" &&
+    !(/^\d+$/u.test(f.moq) && Number(f.moq) >= 1 && Number(f.moq) <= MAX_MOQ)
+  ) {
+    return `minimum order is a whole number from 1 to ${MAX_MOQ}, or leave it empty`;
+  }
+  if (f.short.some((v) => v.length > MAX_TEXT)) {
+    return `a name, category, unit or HSN is longer than ${MAX_TEXT} characters`;
+  }
+  if (f.description.length > MAX_DESCRIPTION) {
+    return `description is longer than ${MAX_DESCRIPTION} characters`;
   }
   return "";
 };
@@ -208,7 +229,19 @@ export function planImport(
     const pricePaise = rupeesToPaise(price);
     const gstRate = gst === "" ? null : Number(gst);
     const why = rowProblem(
-      { name, price, gst: gstText, moq },
+      {
+        name,
+        price,
+        gst: gstText,
+        moq,
+        short: [
+          name,
+          cell(cells, "category"),
+          cell(cells, "unit"),
+          cell(cells, "hsn"),
+        ],
+        description: cell(cells, "description"),
+      },
       pricePaise,
       gstRate,
       names

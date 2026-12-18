@@ -26,6 +26,8 @@ const paise = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const text = z.string().trim().max(500);
 const optText = text.nullable().optional();
 const csvText = z.string().min(1).max(MAX_PROOF_BYTES);
+/** Rows per insert during CSV import (10 columns each, well under 65535 bind parameters). */
+const IMPORT_CHUNK = 1000;
 
 /** Who may change the catalog: Owner and Manager (prototype perms.js). Everyone in the workspace may read it. */
 const CATALOG_WRITERS = new Set<MemberRole>(["owner", "manager"]);
@@ -316,9 +318,9 @@ export const catalogRouter = {
 
   removePhoto: workspaceProcedure
     .input(z.object({ slug, id, photoId: z.string().min(1).max(100) }))
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       needCatalog(context.ws.role);
-      return context.ws.run(async (tx) => {
+      const out = await context.ws.run(async (tx) => {
         const [old] = await tx
           .select()
           .from(catalogItem)
@@ -335,9 +337,11 @@ export const catalogRouter = {
           .set({ photos: old.photos.filter((p) => p !== input.photoId) })
           .where(eq(catalogItem.id, old.id))
           .returning();
-        await context.files.delete(photoKey(context.ws.id, input.photoId));
         return itemOut(row ?? old, context.ws.id);
       });
+      // Only after the commit: a rolled-back change must not leave the item pointing at a deleted file.
+      await context.files.delete(photoKey(context.ws.id, input.photoId));
+      return out;
     }),
 
   // Step 1 of CSV import: the header row, a suggested column for each field, a few sample rows.
@@ -381,9 +385,11 @@ export const catalogRouter = {
           throw fail(error instanceof Error ? error.message : "Bad mapping.");
         }
         const start = await nextSort(tx);
-        if (plan.items.length > 0) {
+        // In chunks: one insert of thousands of rows passes Postgres's 65535 bind-parameter limit.
+        for (let at = 0; at < plan.items.length; at += IMPORT_CHUNK) {
+          // oxlint-disable-next-line no-await-in-loop -- one transaction, one connection: chunks go one at a time
           await tx.insert(catalogItem).values(
-            plan.items.map((it, i) => ({
+            plan.items.slice(at, at + IMPORT_CHUNK).map((it, i) => ({
               name: it.name,
               pricePaise: BigInt(it.pricePaise),
               category: it.category,
@@ -392,7 +398,7 @@ export const catalogRouter = {
               hsn: it.hsn,
               gstRate: it.gstRate === null ? null : String(it.gstRate),
               moq: it.moq,
-              sort: start + i,
+              sort: start + at + i,
             }))
           );
         }

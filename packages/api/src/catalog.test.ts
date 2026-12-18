@@ -295,6 +295,20 @@ describe.skipIf(!hasDb)("catalog", () => {
     ).rejects.toThrow(/price/u);
   });
 
+  it("CSV: a large file (more rows than one insert can bind) is imported in full", async () => {
+    const c = await newOwner("Bulk Traders");
+    const lines = Array.from({ length: 8000 }, (_, i) => `Part ${i},${i + 1}`);
+    const done = await c.client.catalog.import({
+      slug: c.slug,
+      csvText: ["Name,Price", ...lines].join("\n"),
+      mapping: { name: 0, price: 1 },
+    });
+    expect(done).toEqual({ added: 8000, errors: [] });
+    const all = await c.client.catalog.list({ slug: c.slug });
+    expect(all).toHaveLength(8000);
+    expect(new Set(all.map((i) => i.sort)).size).toBe(8000);
+  }, 60_000);
+
   it("price-list message uses the Price list template and the public link", async () => {
     const c = await a.client.customers.save({
       slug: a.slug,

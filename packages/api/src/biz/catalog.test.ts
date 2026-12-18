@@ -103,6 +103,23 @@ describe("planImport", () => {
     expect(out.errors[0]?.msg).toMatch(/already/u);
   });
 
+  it("refuses MOQs and texts the item editor would refuse", () => {
+    const long = "x".repeat(501);
+    const out = planImport(
+      rows(
+        ["Bolt", "1", "", "", "99999999999"],
+        [long, "1", "", "", ""],
+        ["Nut", "1", long, "", ""],
+        ["Washer", "1", "", "", "1000000"]
+      ),
+      mapping,
+      new Set()
+    );
+    expect(out.items.map((i) => i.name)).toEqual(["Washer"]);
+    expect(out.errors.map((e) => e.line)).toEqual([2, 3, 4]);
+    expect(out.errors[0]?.msg).toMatch(/minimum order/u);
+  });
+
   it("needs a name column and a price column", () => {
     expect(() => planImport(rows(["a", "1"]), { name: 0 }, new Set())).toThrow(
       /price/u

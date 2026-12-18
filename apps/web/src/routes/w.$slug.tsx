@@ -1,7 +1,9 @@
 import { Outlet, createFileRoute, useMatches } from "@tanstack/react-router";
 
+import { ErrorLine, Loading } from "@/components/sale-loop/parts";
 import { AppShell } from "@/components/shell/app-shell";
-import { placeholderShellData } from "@/lib/shell-data";
+import { shellDataOf } from "@/lib/shell-data";
+import { useWorkspace } from "@/lib/use-workspace";
 
 export const Route = createFileRoute("/w/$slug")({
   component: WorkspaceLayout,
@@ -10,6 +12,7 @@ export const Route = createFileRoute("/w/$slug")({
 function WorkspaceLayout() {
   const { slug } = Route.useParams();
   const matches = useMatches();
+  const ws = useWorkspace(slug);
   // The deepest match that names a screen is the current page.
   let activePage = "dashboard";
   for (const match of matches) {
@@ -17,7 +20,17 @@ function WorkspaceLayout() {
       activePage = match.staticData.screen;
     }
   }
-  const data = placeholderShellData(slug);
+  if (ws.isPending) {
+    return <Loading />;
+  }
+  if (ws.error) {
+    return (
+      <div className="p-4">
+        <ErrorLine error={ws.error} />
+      </div>
+    );
+  }
+  const data = shellDataOf(ws.data);
   return (
     <AppShell
       activePage={activePage}

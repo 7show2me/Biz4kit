@@ -41,6 +41,10 @@ export function WorkspaceEntry({ devTools }: { devTools: boolean }) {
           {w.name}
         </Button>
       ))}
+      <Button render={<Link to="/new" />} variant="outline">
+        <Store />
+        Set up a new business
+      </Button>
       {mine.data.length === 0 && devTools ? (
         <>
           <Button
@@ -51,7 +55,7 @@ export function WorkspaceEntry({ devTools }: { devTools: boolean }) {
             Create demo workspace
           </Button>
           <p className="text-caption text-muted-foreground">
-            Dev only: onboarding (WBS 1.4) is not built yet.
+            Dev only: a quick workspace without onboarding.
           </p>
           {createDemo.error ? <ErrorLine error={createDemo.error} /> : null}
         </>

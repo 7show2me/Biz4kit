@@ -11,6 +11,7 @@ import {
   workspaceRouter,
 } from "./owner";
 import { approveRouter, payRouter } from "./public";
+import { setupRouter } from "./setup";
 
 export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK"),
@@ -19,6 +20,7 @@ export const appRouter = {
     user: context.session?.user,
   })),
   workspace: workspaceRouter,
+  setup: setupRouter,
   catalog: catalogRouter,
   customers: customersRouter,
   replies: repliesRouter,

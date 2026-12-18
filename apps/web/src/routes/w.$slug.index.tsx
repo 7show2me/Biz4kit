@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Today } from "@/components/today";
-import { placeholderShellData } from "@/lib/shell-data";
+import { useWorkspace } from "@/lib/use-workspace";
 
 export const Route = createFileRoute("/w/$slug/")({
   component: TodayPage,
@@ -10,5 +10,7 @@ export const Route = createFileRoute("/w/$slug/")({
 
 function TodayPage() {
   const { slug } = Route.useParams();
-  return <Today memberRole={placeholderShellData(slug).role} />;
+  const ws = useWorkspace(slug);
+  // The shell above shows the loading and error states; the role is known once it renders.
+  return ws.data ? <Today memberRole={ws.data.role} /> : null;
 }

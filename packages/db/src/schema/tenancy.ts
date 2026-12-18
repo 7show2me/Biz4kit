@@ -54,6 +54,8 @@ export const workspace = pgTable.withRLS(
     // <slug>.biz4kit.com (D47).
     slug: text("slug").notNull().unique(),
     vertical: text("vertical"),
+    // "Which app do you use today?" at onboarding: drives the familiar-word hints (1.4).
+    previousApp: text("previous_app"),
     address: text("address"),
     city: text("city"),
     pin: text("pin"),

@@ -12,6 +12,7 @@ import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import { loopClient, loopKeys } from "@/lib/sale-loop-api";
 import type { Item, ItemInput } from "@/lib/sale-loop-api";
 
+import { ItemPhotos } from "./item-photos";
 import { ErrorLine, Field, Loading, Page, SELECT } from "./parts";
 
 // GST rates offered are the ones already used in the catalog (catalog.js gstRates):
@@ -30,33 +31,159 @@ const unique = (values: string[]) =>
 
 interface Draft {
   category: string;
+  cover: string;
+  coverMonths: string;
   description: string;
   gst: string;
   hsn: string;
+  model: string;
+  modelNo: string;
+  moq: string;
   name: string;
   price: string;
   showPrice: boolean;
+  trackBatch: boolean;
+  tracked: boolean;
   unit: string;
 }
 
+const serialDraftOf = (item: Item | undefined) => ({
+  cover: item?.cover ?? "",
+  coverMonths: item?.coverMonths ? String(item.coverMonths) : "",
+  model: item?.model ?? "",
+  modelNo: item?.modelNo ?? "",
+  trackBatch: item?.trackBatch ?? false,
+  tracked: item?.tracked ?? false,
+});
+
 const draftOf = (item: Item | undefined): Draft => ({
+  ...serialDraftOf(item),
   category: item?.category ?? "",
   description: item?.description ?? "",
   gst: item === undefined || item.gstRate === null ? "" : String(item.gstRate),
   hsn: item?.hsn ?? "",
+  moq: item?.moq ? String(item.moq) : "",
   name: item?.name ?? "",
   price: item ? paiseToRupees(item.pricePaise) : "",
   showPrice: item?.showPrice ?? true,
   unit: item?.unit ?? "",
 });
 
+const coverOf = (v: string): "warranty" | "guarantee" | null => {
+  if (v === "warranty" || v === "guarantee") {
+    return v;
+  }
+  return null;
+};
+
+// The D85 fields as the API takes them; only sent when the business has the feature on.
+const serialInput = (d: Draft) => ({
+  cover: coverOf(d.cover),
+  coverMonths: d.coverMonths === "" ? null : Number(d.coverMonths),
+  model: d.model.trim(),
+  modelNo: d.modelNo.trim(),
+  trackBatch: d.trackBatch,
+  tracked: d.tracked,
+});
+
+const WHOLE = /^[1-9]\d*$/u;
+
+// What is wrong with the form, or "".
+const problemOf = (d: Draft, serials: boolean, pricePaise: number | null) => {
+  if (!d.name.trim()) {
+    return "Name is missing.";
+  }
+  if (pricePaise === null) {
+    return `Price "${d.price}" is not a number in rupees.`;
+  }
+  if (d.moq !== "" && !WHOLE.test(d.moq)) {
+    return "Minimum order is a whole number of 1 or more, or leave it empty.";
+  }
+  if (serials && d.cover !== "" && !WHOLE.test(d.coverMonths)) {
+    return `Enter how many months the ${d.cover} lasts.`;
+  }
+  return "";
+};
+
+function SerialFields({
+  draft,
+  set,
+}: {
+  draft: Draft;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+}) {
+  return (
+    <fieldset className="border-border flex flex-col gap-3 border-t pt-3">
+      <legend className="text-label font-semibold">
+        Serial number, model and cover
+      </legend>
+      <div className="flex items-center gap-2">
+        <Label className="flex-1" htmlFor="it-tracked">
+          Each unit has its own serial number
+        </Label>
+        <Checkbox
+          checked={draft.tracked}
+          id="it-tracked"
+          onCheckedChange={(checked) => set("tracked", checked)}
+        />
+      </div>
+      <div className="web:grid-cols-2 grid grid-cols-1 gap-3">
+        <Field
+          id="it-model"
+          label="Model name"
+          onChange={(e) => set("model", e.target.value)}
+          value={draft.model}
+        />
+        <Field
+          id="it-modelno"
+          label="Model number"
+          onChange={(e) => set("modelNo", e.target.value)}
+          value={draft.modelNo}
+        />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="it-cover">Cover</Label>
+          <select
+            className={SELECT}
+            id="it-cover"
+            onChange={(e) => set("cover", e.target.value)}
+            value={draft.cover}
+          >
+            <option value="">None</option>
+            <option value="warranty">Warranty</option>
+            <option value="guarantee">Guarantee</option>
+          </select>
+        </div>
+        <Field
+          id="it-cover-months"
+          inputMode="numeric"
+          label="Cover period (months)"
+          onChange={(e) => set("coverMonths", e.target.value)}
+          value={draft.coverMonths}
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <Label className="flex-1" htmlFor="it-batch">
+          Track a batch / lot number on each row
+        </Label>
+        <Checkbox
+          checked={draft.trackBatch}
+          id="it-batch"
+          onCheckedChange={(checked) => set("trackBatch", checked)}
+        />
+      </div>
+    </fieldset>
+  );
+}
+
 function ItemForm({
   item,
   items,
+  serials,
   slug,
 }: {
   item: Item | undefined;
   items: Item[];
+  serials: boolean;
   slug: string;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(item));
@@ -76,16 +203,15 @@ function ItemForm({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const pricePaise = rupeesToPaise(draft.price);
-    if (!draft.name.trim()) {
-      setProblem("Name is missing.");
-      return;
-    }
-    if (pricePaise === null) {
-      setProblem(`Price "${draft.price}" is not a number in rupees.`);
+    const why = problemOf(draft, serials, pricePaise);
+    if (why || pricePaise === null) {
+      setProblem(why);
       return;
     }
     setProblem("");
     save.mutate({
+      ...(serials ? serialInput(draft) : {}),
+      moq: draft.moq === "" ? null : Number(draft.moq),
       category: draft.category.trim(),
       description: draft.description.trim(),
       gstRate: draft.gst === "" ? null : Number(draft.gst),
@@ -190,6 +316,15 @@ function ItemForm({
             placeholder="Optional"
             value={draft.hsn}
           />
+          <Field
+            hint="The smallest quantity a customer can ask for. Leave empty for no minimum."
+            id="it-moq"
+            inputMode="numeric"
+            label="Minimum order (MOQ)"
+            onChange={(e) => set("moq", e.target.value)}
+            placeholder="None"
+            value={draft.moq}
+          />
           <div className="flex items-center gap-2">
             <Label className="flex-1" htmlFor="it-show">
               Show price on catalog
@@ -203,6 +338,7 @@ function ItemForm({
           <p className="text-caption text-muted-foreground">
             Price off shows “Request a quote” instead.
           </p>
+          {serials ? <SerialFields draft={draft} set={set} /> : null}
           {problem ? (
             <p className="text-caption text-destructive" role="alert">
               {problem}
@@ -223,6 +359,13 @@ function ItemForm({
           </div>
         </div>
       </form>
+      {item ? (
+        <ItemPhotos item={item} slug={slug} />
+      ) : (
+        <p className="text-caption text-muted-foreground">
+          Save the item first, then add photos.
+        </p>
+      )}
     </Page>
   );
 }
@@ -232,7 +375,11 @@ export function ItemEditor({ id, slug }: { id: string; slug: string }) {
     queryFn: () => loopClient.catalog.list({ slug }),
     queryKey: loopKeys.catalog(slug),
   });
-  if (items.isPending) {
+  const info = useQuery({
+    queryFn: () => loopClient.catalog.info({ slug }),
+    queryKey: loopKeys.catalogInfo(slug),
+  });
+  if (items.isPending || info.isPending) {
     return (
       <Page label="Item">
         <Loading />
@@ -261,5 +408,13 @@ export function ItemEditor({ id, slug }: { id: string; slug: string }) {
       </Page>
     );
   }
-  return <ItemForm item={item} items={items.data} key={id} slug={slug} />;
+  return (
+    <ItemForm
+      item={item}
+      items={items.data}
+      key={id}
+      serials={info.data?.serials ?? false}
+      slug={slug}
+    />
+  );
 }

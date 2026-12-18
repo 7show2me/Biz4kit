@@ -250,7 +250,13 @@ export const SCREENS: readonly Screen[] = [
     path: "/w/$slug/settings/$",
     who: "Owner",
   },
-  { area: "Portal", id: "p-catalog", name: "Catalog", who: "Customer" },
+  {
+    area: "Portal",
+    id: "p-catalog",
+    name: "Catalog",
+    path: "/c/$slug",
+    who: "Customer",
+  },
   {
     area: "Portal",
     id: "p-request",

@@ -21,13 +21,23 @@ const CUSTOMER: Customer = {
 const ITEM: Item = {
   active: true,
   category: "Hair",
+  cover: null,
+  coverMonths: null,
   description: "",
   gstRate: 18,
   hsn: "999721",
   id: "i1",
+  model: null,
+  modelNo: null,
+  moq: null,
   name: "Sample cut",
+  photoUrls: [],
+  photos: [],
   pricePaise: 80_000,
   showPrice: true,
+  sort: 0,
+  trackBatch: false,
+  tracked: false,
   unit: "visit",
 };
 

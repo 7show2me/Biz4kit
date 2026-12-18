@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { withWorkspace } from "@Biz4kit/db";
 import { member, workspace } from "@Biz4kit/db/schema/index";
 import { ORPCError } from "@orpc/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { fill } from "../biz/format";
@@ -17,6 +17,7 @@ import {
   checkHours,
   checkPrefixes,
   checkSlug,
+  logoTypeOf,
   modulesFor,
 } from "../biz/setup";
 import { DEFAULT_TEMPLATES, T } from "../biz/templates";
@@ -28,6 +29,10 @@ import { fail } from "../loop";
 const slug = z.string().min(1);
 const clean = (max: number) => z.string().trim().max(max);
 const LOGO_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+/** Merges keys into workspace.brand in one statement, so two saves cannot undo each other. */
+const mergeBrand = (patch: Record<string, string>) =>
+  sql`${workspace.brand} || ${JSON.stringify(patch)}::jsonb`;
 
 const isUniqueViolation = (e: unknown): boolean => {
   const err = e as { code?: string; cause?: unknown } | null;
@@ -155,17 +160,35 @@ export const setupRouter = {
         throw fail(SLUG_MESSAGE);
       }
       try {
-        await context.ws.run((tx) =>
-          tx
+        await context.ws.run(async (tx) => {
+          const [ws] = await tx
+            .select({
+              vertical: workspace.vertical,
+              modules: workspace.modules,
+            })
+            .from(workspace)
+            .where(eq(workspace.id, context.ws.id));
+          // A new kind of business brings its kit's serials default (D85).
+          const kitChanged =
+            input.vertical !== undefined && input.vertical !== ws?.vertical;
+          await tx
             .update(workspace)
             .set({
               name: input.name,
               slug: input.newSlug,
               ...(input.vertical ? { vertical: input.vertical } : {}),
               ...(input.previousApp ? { previousApp: input.previousApp } : {}),
+              ...(kitChanged
+                ? {
+                    modules: {
+                      ...ws?.modules,
+                      serials: modulesFor(input.vertical).serials,
+                    },
+                  }
+                : {}),
             })
-            .where(eq(workspace.id, context.ws.id))
-        );
+            .where(eq(workspace.id, context.ws.id));
+        });
       } catch (error) {
         if (isUniqueViolation(error)) {
           throw fail("That link is taken. Pick another.", "CONFLICT");
@@ -186,11 +209,10 @@ export const setupRouter = {
       if (problem) {
         throw fail(problem);
       }
-      const ws = await rowOf(context.ws);
       await context.ws.run((tx) =>
         tx
           .update(workspace)
-          .set({ brand: { ...ws.brand, primary, accent } })
+          .set({ brand: mergeBrand({ primary, accent }) })
           .where(eq(workspace.id, context.ws.id))
       );
       return { primary, accent };
@@ -217,13 +239,17 @@ export const setupRouter = {
       if (bytes.length === 0 || bytes.length > MAX_PROOF_BYTES) {
         throw fail("The logo must be 5 MB or smaller.");
       }
+      // The stored type comes from the bytes, never from the browser.
+      const type = logoTypeOf(bytes);
+      if (type !== input.file.type) {
+        throw fail("The logo must be an image (PNG, JPEG or WebP).");
+      }
       const key = `logos/${context.ws.id}/${randomUUID()}`;
-      await context.files.put(key, bytes, input.file.type);
-      const ws = await rowOf(context.ws);
+      await context.files.put(key, bytes, type);
       await context.ws.run((tx) =>
         tx
           .update(workspace)
-          .set({ brand: { ...ws.brand, logo: key } })
+          .set({ brand: mergeBrand({ logo: key }) })
           .where(eq(workspace.id, context.ws.id))
       );
       return { ok: true };

@@ -78,6 +78,31 @@ export function checkBrand(b: { primary: string; accent: string }) {
   return null;
 }
 
+// ---------- logo file ----------
+
+const startsWith = (bytes: Uint8Array, sig: readonly number[], at = 0) =>
+  bytes.length >= at + sig.length && sig.every((b, i) => bytes[at + i] === b);
+
+/**
+ * The image type read from the file's first bytes (PNG, JPEG or WebP), or null.
+ * The browser's declared type is not trusted: an SVG or HTML file renamed .png is refused.
+ */
+export function logoTypeOf(bytes: Uint8Array) {
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+    return "image/png";
+  }
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) {
+    return "image/jpeg";
+  }
+  if (
+    startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
+    startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
 // ---------- business details ----------
 
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/u;

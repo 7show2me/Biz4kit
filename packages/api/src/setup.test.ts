@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import type { Session } from "@Biz4kit/auth";
-import { user } from "@Biz4kit/db/schema/index";
+import { withWorkspace } from "@Biz4kit/db";
+import { member, user } from "@Biz4kit/db/schema/index";
 import { appDb, hasDb } from "@Biz4kit/db/test/helpers";
 import { createRouterClient } from "@orpc/server";
 import { describe, expect, it } from "vitest";
@@ -87,13 +88,28 @@ describe.skipIf(!hasDb)("workspace setup", () => {
     const png = {
       name: "l.png",
       type: "image/png",
-      dataBase64: Buffer.from("png").toString("base64"),
+      dataBase64: Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0,
+      ]).toString("base64"),
     };
+    await c.setup.saveBrand({ slug, primary: "#9f1239", accent: "#0f766e" });
     await c.setup.uploadLogo({ slug, file: png });
     const saved = await c.setup.get({ slug });
     expect(saved.logoUrl).toMatch(/^data:image\/png;base64,/u);
+    // The logo save keeps the colours (one merged write).
+    expect(saved.brand).toMatchObject({ primary: "#9f1239" });
     await expect(
       c.setup.uploadLogo({ slug, file: { ...png, type: "application/pdf" } })
+    ).rejects.toThrow(/image/u);
+    // An SVG (or any non-image) sent as image/png is refused.
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'
+    );
+    await expect(
+      c.setup.uploadLogo({
+        slug,
+        file: { ...png, dataBase64: svg.toString("base64") },
+      })
     ).rejects.toThrow(/image/u);
   });
 
@@ -153,6 +169,55 @@ describe.skipIf(!hasDb)("workspace setup", () => {
     await expect(
       clientFor(null).setup.create({ name: "A", slug: unique() })
     ).rejects.toThrow();
+  });
+
+  it("lets a non-Owner member read but not change the setup", async () => {
+    const a = await newUser();
+    const slug = unique();
+    await a.setup.create({ name: "A", slug });
+    const { id: wsId } = await a.setup.get({ slug });
+    const staffId = randomUUID();
+    const staffEmail = `staff-${staffId}@example.com`;
+    await db
+      .insert(user)
+      .values({ id: staffId, name: "Staff", email: staffEmail });
+    await withWorkspace(db, wsId, (tx) =>
+      tx.insert(member).values({
+        userId: staffId,
+        name: "Staff",
+        email: staffEmail,
+        role: "staff",
+        status: "active",
+      })
+    );
+    const staff = clientFor(sessionOf(staffId, staffEmail));
+    const seen = await staff.setup.get({ slug });
+    expect(seen.role).toBe("staff");
+    await expect(
+      staff.setup.saveBrand({ slug, primary: "#9f1239", accent: "#0f766e" })
+    ).rejects.toThrow(/Owner/u);
+    await expect(staff.setup.saveDetails({ slug, terms: "x" })).rejects.toThrow(
+      /Owner/u
+    );
+    await expect(
+      staff.setup.saveBasics({ slug, name: "B", newSlug: unique() })
+    ).rejects.toThrow(/Owner/u);
+  });
+
+  it("a changed kind of business brings its serials default (D85)", async () => {
+    const c = await newUser();
+    const slug = unique();
+    await c.setup.create({ name: "A", slug, vertical: "Salon or spa" });
+    const before = await c.setup.get({ slug });
+    expect(before.modules.serials).toBe(false);
+    await c.setup.saveBasics({
+      slug,
+      name: "A",
+      newSlug: slug,
+      vertical: "Manufacturer",
+    });
+    const after = await c.setup.get({ slug });
+    expect(after.modules.serials).toBe(true);
   });
 
   it("done step: catalog link and price-list message", async () => {

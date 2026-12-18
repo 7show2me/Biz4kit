@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { withLink, withWorkspace } from "./index";
-import { customer, invoice, payment } from "./schema";
+import { withCatalog, withLink, withWorkspace } from "./index";
+import { customer, invoice, payment, workspace } from "./schema";
 import { fillWorkspace } from "./test/fixtures";
 import { appDb, hasDb, makeWorkspace } from "./test/helpers";
 
@@ -81,5 +81,37 @@ describe.skipIf(!hasDb)("public links (pay page, approve link)", () => {
     expect(rows.invoices.map((r) => r.id)).toEqual([aInvoice]);
     expect(rows.customers).toEqual([]);
     expect(rows.payments).toEqual([]);
+  });
+});
+
+// The public catalog page /c/<slug> sees only the workspace its slug names (migration catalog_slug).
+describe.skipIf(!hasDb)("public catalog link", () => {
+  const db = hasDb ? appDb() : (null as never);
+
+  it("finds a workspace by its slug and sees no other workspace", async () => {
+    const a = await makeWorkspace(db, "Slug A");
+    const b = await makeWorkspace(db, "Slug B");
+    const slugA = `t-${a.slice(0, 13)}`;
+    const seen = await withCatalog(db, slugA, async (tx, ws) => {
+      const rows = await tx.select({ id: workspace.id }).from(workspace);
+      return { ws, ids: rows.map((r) => r.id) };
+    });
+    expect(seen?.ws).toBe(a);
+    expect(seen?.ids).toEqual([a]);
+    expect(seen?.ids).not.toContain(b);
+  });
+
+  it("returns null for an unknown or empty slug", async () => {
+    expect(
+      await withCatalog(db, "no-such-slug", () => Promise.resolve(1))
+    ).toBeNull();
+    expect(await withCatalog(db, "", () => Promise.resolve(1))).toBeNull();
+  });
+
+  it("shows no workspace when no slug is set", async () => {
+    const rows = await db.transaction((tx) =>
+      tx.select({ id: workspace.id }).from(workspace)
+    );
+    expect(rows).toEqual([]);
   });
 });

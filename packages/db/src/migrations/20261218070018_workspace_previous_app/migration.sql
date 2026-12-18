@@ -1,0 +1,1 @@
+ALTER TABLE "workspace" ADD COLUMN "previous_app" text;

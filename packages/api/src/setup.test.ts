@@ -15,6 +15,8 @@ const sessionOf = (id: string, email: string) =>
     session: { id: randomUUID(), userId: id },
   }) as unknown as Session;
 
+const unique = () => `t-${randomUUID().slice(0, 12)}`;
+
 // Onboarding (WBS 1.4) against the Neon test branch, as the app role (RLS on).
 describe.skipIf(!hasDb)("workspace setup", () => {
   const db = hasDb ? appDb() : (null as never);
@@ -28,7 +30,6 @@ describe.skipIf(!hasDb)("workspace setup", () => {
     await db.insert(user).values({ id, name: "Test Owner", email });
     return clientFor(sessionOf(id, email));
   }
-  const unique = () => `t-${randomUUID().slice(0, 12)}`;
 
   it("creates a workspace with the user as Owner, Lite mode, closed until set", async () => {
     const c = await newUser();
@@ -72,7 +73,8 @@ describe.skipIf(!hasDb)("workspace setup", () => {
       c.setup.saveBrand({ slug, primary: "#ffeb3b", accent: "#0f766e" })
     ).rejects.toThrow(/4\.5:1/u);
     await c.setup.saveBrand({ slug, primary: "#9f1239", accent: "#0f766e" });
-    expect((await c.setup.get({ slug })).brand).toMatchObject({
+    const saved = await c.setup.get({ slug });
+    expect(saved.brand).toMatchObject({
       primary: "#9f1239",
       accent: "#0f766e",
     });
@@ -88,9 +90,8 @@ describe.skipIf(!hasDb)("workspace setup", () => {
       dataBase64: Buffer.from("png").toString("base64"),
     };
     await c.setup.uploadLogo({ slug, file: png });
-    expect((await c.setup.get({ slug })).logoUrl).toMatch(
-      /^data:image\/png;base64,/u
-    );
+    const saved = await c.setup.get({ slug });
+    expect(saved.logoUrl).toMatch(/^data:image\/png;base64,/u);
     await expect(
       c.setup.uploadLogo({ slug, file: { ...png, type: "application/pdf" } })
     ).rejects.toThrow(/image/u);
@@ -100,9 +101,9 @@ describe.skipIf(!hasDb)("workspace setup", () => {
     const c = await newUser();
     const slug = unique();
     await c.setup.create({ name: "A", slug });
-    await expect(
-      c.setup.saveDetails({ slug, gstin: "BAD" })
-    ).rejects.toThrow(/GSTIN/u);
+    await expect(c.setup.saveDetails({ slug, gstin: "BAD" })).rejects.toThrow(
+      /GSTIN/u
+    );
     await c.setup.saveDetails({
       slug,
       phone: "9000000000",

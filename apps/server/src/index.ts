@@ -14,7 +14,7 @@ import type { EvlogVariables } from "evlog/hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
-import { createContext } from "./context";
+import { createContext, files } from "./context";
 import { ENV } from "./env.server";
 import { health } from "./health";
 import { auth } from "./services";
@@ -66,6 +66,24 @@ app.use(
     credentials: true,
   })
 );
+
+// Item photos for the public catalog page. The key is an unguessable id; only images are ever stored here.
+app.get("/files/catalog/:ws/:photo", async (c) => {
+  const { ws, photo } = c.req.param();
+  if (!(/^[\w-]+$/u.test(ws) && /^[\w-]+$/u.test(photo))) {
+    return c.text("Not found", 404);
+  }
+  const file = await files.get(`catalog/${ws}/${photo}`);
+  if (!file) {
+    return c.text("Not found", 404);
+  }
+  return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, {
+    "Content-Type": file.type,
+    "Cache-Control": "public, max-age=3600",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+  });
+});
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 

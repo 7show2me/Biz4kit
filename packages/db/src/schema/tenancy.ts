@@ -119,6 +119,12 @@ export const workspace = pgTable.withRLS(
       to: appRole,
       using: sql`id in (select m.workspace_id from member m where m.user_id = ${currentUser} and m.status <> 'removed')`,
     }),
+    // The public catalog page /c/<slug>: the one workspace named by the slug a request sets.
+    pgPolicy("catalog_slug", {
+      for: "select",
+      to: appRole,
+      using: sql`slug = nullif(current_setting('app.catalog_slug', true), '')`,
+    }),
     check(
       "workspace_manager_limit_paise_check",
       sql`manager_limit_paise is null or manager_limit_paise > 0`

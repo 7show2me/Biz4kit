@@ -1,0 +1,1 @@
+CREATE POLICY "catalog_slug" ON "workspace" AS PERMISSIVE FOR SELECT TO "biz4kit_app" USING (slug = nullif(current_setting('app.catalog_slug', true), ''));

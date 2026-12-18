@@ -10,12 +10,19 @@ export interface Template {
 }
 
 export const T = {
+  priceList: 1,
   replyShared: 4,
   paymentReceived: 15,
   proofRejected: 16,
 } as const;
 
 export const DEFAULT_TEMPLATES: Record<number, Template> = {
+  1: {
+    number: 1,
+    name: "Price list",
+    subject: "Our price list — {business}",
+    body: "Hi {customer_first}, here is our current price list from {business}. Tap to browse and request a quote: {link} — {sender}, {business}",
+  },
   4: {
     number: 4,
     name: "Reply (proforma) shared",

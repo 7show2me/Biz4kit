@@ -11,8 +11,10 @@ export interface CreateContextOptions {
   context: HonoContext;
 }
 
-// Payment proofs on local disk until S3 (D31); apps/server/.data is git-ignored.
-const files = localFileStore(path.resolve(import.meta.dirname, "../.data"));
+// Payment proofs and item photos on local disk until S3 (D31); apps/server/.data is git-ignored.
+export const files = localFileStore(
+  path.resolve(import.meta.dirname, "../.data")
+);
 
 export async function createContext({
   context,
